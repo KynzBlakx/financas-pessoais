@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  check:
+    name: Verificar sintaxe e estrutura
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verificar sintaxe JavaScript
+        run: |
+          for f in js/*.js; do
+            echo "Verificando $f..."
+            node --check "$f"
+          done
+          echo "Todos os scripts OK"
+
+      - name: Verificar arquivos essenciais
+        run: |
+          for f in index.html css/styles.css js/store.js js/charts.js js/drive.js js/app.js README.md; do
+            if [ ! -f "$f" ]; then
+              echo "ARQUIVO AUSENTE: $f"
+              exit 1
+            fi
+          done
+          echo "Estrutura OK"
