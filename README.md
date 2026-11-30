@@ -132,7 +132,36 @@ O backup JSON é versionado e independente de plataforma:
 
 Valores monetários são números em reais. Datas de lançamento usam `AAAA-MM-DD`. O campo `updatedAt` é usado na detecção de conflitos.
 
-## Portar para um programa Windows
+## Versão Desktop (Windows)
+
+O projeto inclui uma versão desktop para Windows usando **Tauri v2**, que empacota o app web como um programa nativo.
+
+### Compilar
+
+Pré-requisitos:
+- Rust (rustup): https://rustup.rs/
+- Tauri CLI: `cargo install tauri-cli`
+
+```bash
+# Na raiz do projeto:
+cargo tauri build
+```
+
+Os instaladores serão gerados em:
+- `src-tauri/target/release/bundle/nsis/` → `.exe` (instalador)
+- `src-tauri/target/release/bundle/msi/` → `.msi`
+
+### Desenvolvimento
+
+```bash
+cargo tauri dev
+```
+
+### Notas
+- A versão desktop usa o mesmo código web (HTML/CSS/JS)
+- A pasta `frontend/` é gerada automaticamente a partir dos arquivos do app web
+- O Google Drive OAuth funciona via loopback (http://127.0.0.1) no desktop
+- Os dados são salvos localmente via localStorage (mesmo que no navegador)
 
 A separação foi pensada para facilitar a portabilidade:
 

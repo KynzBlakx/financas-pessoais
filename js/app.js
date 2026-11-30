@@ -15,7 +15,7 @@
 
   const ui = {
     view: 'dashboard',
-    month: Store.currentMonthKey(),
+    month: Store.smartMonthKey(),
     txFilter: { search: '', type: 'all', category: 'all' }
   };
 
@@ -1057,7 +1057,7 @@
       </section>
 
       <section class="card settings-card">
-        <div class="card-head"><div><h2>Sobre</h2><p class="card-sub">Finanças Pessoais · versão 1.0</p></div></div>
+        <div class="card-head"><div><h2>Sobre</h2><p class="card-sub">Finanças Pessoais · versão 1.2</p></div></div>
         <dl class="kv">
           <dt>Lançamentos</dt><dd>${state.transactions.length}</dd>
           <dt>Categorias</dt><dd>${state.categories.length}</dd>
@@ -1274,7 +1274,7 @@
     if (!ok) return;
     if (!(await backupBeforeReplace('antes-de-carregar-exemplo'))) return;
     const result = Store.loadDemo();
-    ui.month = Store.currentMonthKey();
+    ui.month = Store.smartMonthKey();
     toast(`Dados de exemplo carregados (${result.count} lançamentos).`, 'success');
     render();
   }
@@ -1290,7 +1290,7 @@
     if (!ok) return;
     if (!(await backupBeforeReplace('antes-de-apagar'))) return;
     Store.clearAll();
-    ui.month = Store.currentMonthKey();
+    ui.month = Store.smartMonthKey();
     ui.txFilter = { search: '', type: 'all', category: 'all' };
     toast('Dados locais apagados. Você pode começar de novo.', 'success');
     render();
@@ -1373,14 +1373,24 @@
     if (clientInput && document.activeElement !== clientInput) clientInput.value = Drive.getClientId();
   }
 
-  /* ---------- inicialização ---------- */
   function init() {
     applyTheme(Store.get().settings.theme);
+
+    // Sidebar collapse state
+    const sidebarCollapsed = localStorage.getItem('financas.sidebarCollapsed') === '1';
+    if (sidebarCollapsed) document.querySelector('.app-shell').classList.add('sidebar-collapsed');
 
     $$('.nav-item').forEach((btn) => {
       btn.addEventListener('click', () => setView(btn.dataset.view));
     });
     $('#btn-new').addEventListener('click', () => openTransactionModal());
+    $('#sidebar-toggle').addEventListener('click', () => {
+      const shell = document.querySelector('.app-shell');
+      const collapsed = shell.classList.toggle('sidebar-collapsed');
+      localStorage.setItem('financas.sidebarCollapsed', collapsed ? '1' : '0');
+      const btn = $('#sidebar-toggle');
+      if (btn) btn.title = collapsed ? 'Expandir menu' : 'Minimizar menu';
+    });
     $('#month-prev').addEventListener('click', () => {
       ui.month = Store.addMonths(ui.month, -1);
       render();
@@ -1390,7 +1400,7 @@
       render();
     });
     $('#month-label').addEventListener('click', () => {
-      ui.month = Store.currentMonthKey();
+      ui.month = Store.smartMonthKey();
       render();
     });
     $('#btn-theme').addEventListener('click', () => {

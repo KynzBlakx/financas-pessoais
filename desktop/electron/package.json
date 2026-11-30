@@ -1,0 +1,43 @@
+{
+  "name": "financas-pessoais",
+  "version": "1.2.0",
+  "description": "Controle financeiro pessoal - versão desktop (alpha)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win"
+  },
+  "author": "KynzBlakx",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.kynzblakx.financas-pessoais",
+    "productName": "Finanças Pessoais",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "../../index.html",
+      "../../css/**/*",
+      "../../js/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "../../icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

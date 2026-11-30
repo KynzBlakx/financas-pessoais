@@ -39,6 +39,15 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
   function currentMonthKey() { return todayISO().slice(0, 7); }
+  function smartMonthKey() {
+    const d = new Date();
+    const day = d.getDate();
+    if (day <= 10) {
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+    }
+    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    return `${next.getFullYear()}-${pad(next.getMonth() + 1)}`;
+  }
   function addMonths(monthKey, delta) {
     const [y, m] = String(monthKey).split('-').map(Number);
     const d = new Date(y, m - 1 + delta, 1);
@@ -595,6 +604,7 @@
     defaultState,
     todayISO,
     currentMonthKey,
+    smartMonthKey,
     addMonths,
     round2,
     uid

@@ -1,0 +1,310 @@
+/* ============================================================
+   GLASSMORPHISM THEME — identidade visual única
+   ============================================================ */
+
+/* ---------- Fundo com profundidade ---------- */
+html {
+  background: var(--bg);
+}
+
+body {
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(99, 102, 241, 0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 40% at 50% 50%, rgba(59, 130, 246, 0.05) 0%, transparent 50%),
+    var(--bg);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(99, 102, 241, 0.18) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 80%, rgba(139, 92, 246, 0.12) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 40% at 50% 50%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ---------- Glass base ---------- */
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* ---------- Sidebar (vidro) ---------- */
+.sidebar {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border-right: 1px solid var(--glass-border) !important;
+  box-shadow: 4px 0 30px -10px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] .sidebar {
+  box-shadow: 4px 0 30px -10px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Topbar (vidro) ---------- */
+.topbar {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: 0 4px 30px -10px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="dark"] .topbar {
+  box-shadow: 0 4px 30px -10px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Cards (vidro) ---------- */
+.card {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--glass-shadow-hover);
+}
+
+/* ---------- Modal (vidro) ---------- */
+.modal {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(20px) saturate(200%);
+  -webkit-backdrop-filter: blur(20px) saturate(200%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.25);
+}
+
+.modal-backdrop {
+  background: rgba(15, 23, 42, 0.4) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* ---------- Toasts (vidro) ---------- */
+.toast {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.15);
+}
+
+/* ---------- Botões (glass subtle) ---------- */
+.btn-ghost {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: 1px solid var(--glass-border) !important;
+}
+
+.btn-ghost:hover {
+  background: var(--glass-bg-strong) !important;
+  border-color: var(--border-strong);
+}
+
+.btn-soft {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+}
+
+/* ---------- Inputs (glass) ---------- */
+.input, .select, .textarea {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(6px) saturate(150%);
+  -webkit-backdrop-filter: blur(6px) saturate(150%);
+  border: 1px solid var(--glass-border) !important;
+}
+
+.input:focus, .select:focus, .textarea:focus {
+  background: var(--glass-bg-strong) !important;
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+/* ---------- Nav items ---------- */
+.nav-item.is-active {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* ---------- Drive pill ---------- */
+.drive-pill {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: 1px solid var(--glass-border) !important;
+}
+
+/* ---------- Progress bars ---------- */
+.progress {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* ---------- Table ---------- */
+.table-wrap {
+  background: var(--glass-bg);
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+/* ---------- Empty state ---------- */
+.empty {
+  background: var(--glass-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px dashed var(--glass-border);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Welcome ---------- */
+.welcome {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid var(--glass-border) !important;
+}
+
+/* ---------- Settings cards ---------- */
+.settings-card {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(10px) saturate(160%);
+  -webkit-backdrop-filter: blur(10px) saturate(160%);
+}
+
+/* ---------- Cat rows ---------- */
+.cat-row {
+  background: var(--glass-bg);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--glass-border);
+}
+
+/* ---------- Budget hero ---------- */
+.budget-hero {
+  background: var(--glass-bg-strong) !important;
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+}
+
+/* ---------- Budget cards ---------- */
+.budget-card {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+}
+
+/* ---------- Status pill ---------- */
+.status-pill {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* ---------- Month picker ---------- */
+.month-picker {
+  background: var(--glass-bg);
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Chart legend / chips ---------- */
+.chip {
+  background: var(--glass-bg);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--glass-border);
+}
+
+/* ---------- Segmented control ---------- */
+.segmented {
+  background: var(--glass-bg);
+  backdrop-filter: blur(8px) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: 1px solid var(--glass-border);
+}
+
+.segmented label:has(input:checked) {
+  background: var(--glass-bg-strong);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.1);
+}
+
+/* ---------- Theme choices ---------- */
+.theme-choice {
+  background: var(--glass-bg);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid var(--glass-border);
+}
+
+.theme-choice.is-active {
+  background: var(--glass-bg-strong);
+  border-color: var(--primary);
+}
+
+/* ---------- Mobile FAB ---------- */
+@media (max-width: 760px) {
+  .sidebar-bottom .btn {
+    box-shadow: 0 8px 24px -6px rgba(79, 70, 229, 0.5);
+  }
+}
+
+/* ---------- Mobile: esconder toggle da sidebar ---------- */
+@media (max-width: 760px) {
+  .sidebar-toggle-btn {
+    display: none;
+  }
+}
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.25);
+  --glass-shadow: 0 8px 32px -8px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+  --glass-shadow-hover: 0 12px 40px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] {
+  --glass-bg: rgba(15, 23, 42, 0.55);
+  --glass-bg-strong: rgba(15, 23, 42, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.3), 0 2px 8px -2px rgba(0, 0, 0, 0.2);
+  --glass-shadow-hover: 0 12px 40px -8px rgba(0, 0, 0, 0.4), 0 4px 12px -2px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Scrollbar glass ---------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--glass-bg-strong);
+  border-radius: 4px;
+  border: 1px solid var(--glass-border);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-soft);
+}
