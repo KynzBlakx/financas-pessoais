@@ -3,7 +3,7 @@ const path = require('path');
 const http = require('http');
 const fs = require('fs');
 
-// Servir os arquivos do app via HTTP local (necessário para o Google Drive OAuth)
+// Servir os arquivos do app via HTTP local (necessário para o Firebase Auth)
 let server = null;
 let serverPort = 0;
 

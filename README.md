@@ -1,19 +1,31 @@
 # Finanças Pessoais
 
-App de controle financeiro pessoal que roda no navegador e salva uma cópia dos dados na sua conta do Google Drive. Não precisa de instalação, build ou banco de dados: os dados ficam no navegador e o backup é um único arquivo JSON no Drive.
+App de controle financeiro pessoal que roda no navegador e sincroniza dados na nuvem via Firebase. Não precisa de instalação, build ou banco de dados: os dados ficam no navegador e sincronizam automaticamente entre dispositivos.
 
 ## Recursos
 
-- Receitas e despesas com data, valor, categoria e observações
+- Receitas e despesas com data, valor, categoria, forma de pagamento e observações
+- Compras no cartão de crédito separadas das demais despesas
+- Compras parceladas com acompanhamento de parcela atual e total
+- Assinaturas e contas recorrentes com início, fim opcional e geração automática mensal
 - Categorias personalizáveis (nome, emoji e cor)
 - Orçamento total e por categoria, com barras de progresso
 - Visão geral com saldo do mês, saldo acumulado, taxa de poupança e gráficos
 - Relatórios por categoria, evolução de 12 meses e resumo anual
 - Busca, filtros e exportação CSV
 - Backup/restauração em JSON
-- Sincronização automática com o Google Drive (opcional)
+- Sincronização em tempo real com Firebase (opcional)
+- Login com Google (1 clique)
 - Tema claro, escuro ou automático
 - Layout responsivo (desktop e celular)
+- Versão desktop para Windows (Tauri)
+
+## Cartão, parcelas e assinaturas
+
+- **Forma de pagamento:** cada lançamento pode ser marcado como dinheiro, débito, crédito, PIX, transferência ou outro.
+- **Cartão de crédito:** o painel mostra o total gasto no crédito no mês, separado das demais despesas. Use o filtro **Cartão de crédito** em Lançamentos para ver apenas essas compras.
+- **Parcelas:** ao lançar uma compra parcelada, o app cria automaticamente uma entrada por mês com o marcador `(1/3)`, `(2/3)` etc. O filtro **Parceladas** isola essas compras.
+- **Assinaturas:** cadastre contas recorrentes em **Assinaturas** com valor mensal, dia do mês, início e fim opcional. Os lançamentos são gerados a partir do mês de início, sem retroatividade.
 
 ## Como abrir
 
@@ -33,71 +45,80 @@ ou
 npx serve -l 8080
 ```
 
-> **Importante:** abra por `http://localhost:8080`, não com duplo clique no `index.html`. O login do Google não funciona em páginas abertas como `file://`.
+> **Importante:** abra por `http://localhost:8080`, não com duplo clique no `index.html`.
 
-## Configurar o Google Drive
+## Configurar a sincronização (Firebase)
 
-A sincronização usa OAuth do Google com o escopo `drive.file`, que dá acesso apenas aos arquivos criados pelo próprio app. Você precisa criar um Client ID gratuito no Google Cloud:
+A sincronização usa Firebase (Firestore + Auth). É gratuita e funciona em qualquer domínio.
 
-1. Acesse <https://console.cloud.google.com/> e crie um projeto (ex.: `Financas Pessoais`).
-2. Em **APIs e serviços → Biblioteca**, procure e ative a **Google Drive API**.
-3. Em **APIs e serviços → Tela de consentimento OAuth**:
-   - escolha **Externo** (ou Interno, se usar Google Workspace);
-   - preencha nome do app, e-mail de suporte e e-mail do desenvolvedor;
-   - adicione o escopo `https://www.googleapis.com/auth/drive.file`;
-   - em **Usuários de teste**, adicione a conta Google que você vai usar.
-4. Em **APIs e serviços → Credenciais → Criar credenciais → ID do cliente OAuth**:
-   - tipo: **Aplicativo da Web**;
-   - em **Origens JavaScript autorizadas**, adicione exatamente `http://localhost:8080`.
-5. Copie o **Client ID** (termina com `.apps.googleusercontent.com`).
-6. No app, abra **Configurações → Google Drive**, cole o Client ID, clique em **Salvar Client ID** e depois em **Conectar ao Drive**.
-7. Autorize a conta na janela do Google. O app cria o arquivo `financas-pessoais.json` no seu Drive.
+### Passo a passo
 
-O Client ID não é uma senha; ele pode ficar salvo no navegador. O token de acesso fica apenas em memória e expira em cerca de 1 hora; o app renova a sessão ou pede para reconectar.
+1. Acesse [console.firebase.google.com](https://console.firebase.google.com/) e crie um projeto (ex.: `Financas Pessoais`).
+2. Em **Authentication → Sign-in method**, ative **Google**.
+3. Em **Firestore Database**, crie um banco de dados (modo produção).
+4. Em **Project Settings → General**, role até **Your apps** e clique em **</>** (Web).
+5. Copie o objeto `firebaseConfig` exibido.
+6. No app, abra **Configurações → Conta (Firebase)**, cole o JSON no campo de configuração e clique em **Salvar configuração**.
+7. Clique em **Entrar com Google** e autorize a conta.
 
-### Se o app estiver em modo de teste
+### Regras de segurança do Firestore
 
-Enquanto a tela de consentimento estiver em **Teste**, só as contas adicionadas em **Usuários de teste** conseguem entrar. Para uso pessoal isso é suficiente. Se o Google pedir autorização novamente após alguns dias, clique em **Conectar** outra vez.
+No Firebase Console, em **Firestore → Rules**, use:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      match /backups/{backupId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+}
+```
+
+Cada usuário só acessa seus próprios dados. O login com Google funciona em qualquer domínio.
 
 ### Problemas comuns
 
-- **`Erro 403: access_denied`**: a conta usada não está na lista de usuários de teste.
-- **`origin_mismatch`**: a origem autorizada no Google Cloud não é exatamente `http://localhost:8080`.
-- **A janela do Google não abre**: libere pop-ups para `localhost` ou tente novamente pelo botão **Conectar**.
-- **Porta 8080 ocupada**: feche o outro programa ou altere a porta no `servidor.ps1` e cadastre a nova origem no Google Cloud.
+- **Erro de permissão**: verifique as regras de segurança do Firestore.
+- **Login não abre**: libere pop-ups para o domínio.
 - **Dados não sincronizam**: confira o status no rodapé da barra lateral e use **Configurações → Sincronizar agora**.
 
 ## Onde ficam os dados
 
 - **No navegador:** `localStorage`, chave `financas.v1`.
-- **No Google Drive:** arquivo `financas-pessoais.json` na raiz do Drive.
-- **Backups automáticos:** o app cria arquivos `financas-pessoais-conflito-AAAA...json` quando detecta edições dos dois lados e arquivos `financas-pessoais-antes-de-...-AAAA....json` antes de apagar, importar ou carregar dados de exemplo com o Drive conectado. Nada é descartado silenciosamente.
+- **Na nuvem:** Firestore, documento `users/{uid}`.
+- **Backups:** coleção `users/{uid}/backups` no Firestore.
 - **Exportação manual:** JSON completo ou CSV em **Configurações → Backup e dados**.
 
 ### Estratégia de sincronização
 
 - Toda alteração é salva imediatamente no navegador.
-- Se o Drive estiver conectado e a sincronização automática estiver ativa, o envio acontece ~2,5 s depois da alteração.
-- Antes de sobrescrever, o app compara os horários dos dois arquivos.
-- Se só um lado mudou, ele adota o lado mais novo.
-- Se os dois mudaram, o lado local prevalece e o arquivo do Drive é preservado como uma cópia de conflito.
-- Antes de apagar, importar ou carregar dados de exemplo com o Drive conectado, o estado atual é salvo em uma cópia de segurança no Drive.
+- Se a conta estiver conectada, o envio acontece ~1,5 s depois da alteração.
+- Alterações de outros dispositivos são aplicadas automaticamente em tempo real.
+- Antes de apagar, importar ou carregar dados de exemplo com a conta conectada, uma cópia de segurança é criada na nuvem.
 
 ## Estrutura do projeto
 
 ```
 index.html          Estrutura, ícones SVG e carregamento dos scripts
 css/styles.css      Tema claro/escuro, layout e componentes
+css/glass.css       Efeito glassmorphism
 js/store.js         Dados, localStorage, cálculos, CSV e dados de exemplo
 js/charts.js        Gráficos SVG (rosca e barras) sem bibliotecas
-js/drive.js         OAuth do Google + Google Drive API v3
+js/firebase.js      Firebase Auth + Firestore (sincronização em tempo real)
 js/app.js           Interface, formulários, navegação e eventos
+src-tauri/          Projeto Tauri v2 (versão desktop Windows)
+desktop/electron/   Projeto Electron (alternativa desktop)
 servidor.ps1        Servidor local em PowerShell
 iniciar.bat         Atalho para abrir o app
 README.md           Este arquivo
 ```
 
-Não há dependências de build. A única requisição externa é o script de login do Google (`accounts.google.com/gsi/client`), usado apenas quando você conecta o Drive.
+Não há dependências de build. A única requisição externa é o Firebase SDK (`gstatic.com`), usado para autenticação e sincronização.
 
 ## Formato dos dados
 
@@ -143,7 +164,6 @@ Pré-requisitos:
 - Tauri CLI: `cargo install tauri-cli`
 
 ```bash
-# Na raiz do projeto:
 cargo tauri build
 ```
 
@@ -160,23 +180,25 @@ cargo tauri dev
 ### Notas
 - A versão desktop usa o mesmo código web (HTML/CSS/JS)
 - A pasta `frontend/` é gerada automaticamente a partir dos arquivos do app web
-- O Google Drive OAuth funciona via loopback (http://127.0.0.1) no desktop
+- O Firebase Auth funciona via WebView2 no desktop
 - Os dados são salvos localmente via localStorage (mesmo que no navegador)
+
+## Portar para um programa Windows
 
 A separação foi pensada para facilitar a portabilidade:
 
 - **Interface:** `index.html`, `css/` e `js/app.js` podem rodar dentro de WebView2 (WinUI/WPF), Electron ou Tauri sem grandes mudanças.
 - **Dados:** `js/store.js` concentra o modelo e as regras. Na versão desktop, troque o `localStorage` por um arquivo em `%APPDATA%\FinancasPessoais\financas.json`, mantendo o mesmo JSON e a mesma versão de esquema.
-- **Google Drive:** `js/drive.js` usa REST puro. Em um app desktop, o fluxo OAuth recomendado é **loopback + PKCE** (abrir o navegador, receber o código em `http://127.0.0.1:porta` e trocar por token). O escopo pode continuar sendo `drive.file`. Não é preciso usar o Google Identity Services dentro da janela.
-- **Segurança:** nunca coloque um *client secret* no código do app desktop. Use PKCE e armazene os tokens no Gerenciador de Credenciais do Windows.
+- **Firebase:** `js/firebase.js` usa o SDK compat. Em um app desktop, o fluxo de autenticação pode usar o navegador padrão (loopback) ou o WebView2 integrado.
 - **Migração:** importe o JSON exportado pelo app web para começar a versão desktop com os mesmos dados.
 
 ## Privacidade
 
 - Nenhum dado é enviado para servidores do desenvolvedor.
-- O único destino externo é a API do Google Drive, quando você conecta sua conta.
+- O único destino externo é o Firebase (Firestore + Auth), quando você conecta sua conta.
+- Cada usuário só acessa seus próprios dados (regras de segurança do Firestore).
 - Não há anúncios, analytics ou rastreamento.
-- O arquivo do Drive pode ser apagado a qualquer momento pela interface do Google Drive.
+- Os dados podem ser apagados a qualquer momento pelo Firebase Console.
 
 ## Desenvolvimento
 
@@ -185,8 +207,8 @@ Não há etapa de build. Edite os arquivos e recarregue o navegador. Para valida
 ```bat
 node --check js/store.js
 node --check js/charts.js
-node --check js/drive.js
+node --check js/firebase.js
 node --check js/app.js
 ```
 
-Para testar a sincronização é necessário um Client ID real e uma conta Google autorizada; não há mock da API do Drive no projeto.
+Para testar a sincronização é necessário um projeto Firebase configurado; não há mock do Firestore no projeto.

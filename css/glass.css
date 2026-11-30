@@ -289,6 +289,136 @@ body {
   --glass-shadow-hover: 0 12px 40px -8px rgba(0, 0, 0, 0.4), 0 4px 12px -2px rgba(0, 0, 0, 0.25);
 }
 
+/* Glass intensity levels */
+:root[data-glass-intensity="0"] {
+  --glass-bg: var(--surface);
+  --glass-bg-strong: var(--surface-2);
+  --glass-border: var(--border);
+  --glass-shadow: var(--shadow);
+  --glass-shadow-hover: var(--shadow);
+}
+[data-theme="dark"]:root[data-glass-intensity="0"] {
+  --glass-bg: var(--surface);
+  --glass-bg-strong: var(--surface-2);
+  --glass-border: var(--border);
+  --glass-shadow: var(--shadow);
+  --glass-shadow-hover: var(--shadow);
+}
+
+:root[data-glass-intensity="1"] {
+  --glass-bg: rgba(255, 255, 255, 0.35);
+  --glass-bg-strong: rgba(255, 255, 255, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.05), 0 1px 4px -1px rgba(15, 23, 42, 0.02);
+  --glass-shadow-hover: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 8px -1px rgba(15, 23, 42, 0.03);
+}
+[data-theme="dark"]:root[data-glass-intensity="1"] {
+  --glass-bg: rgba(15, 23, 42, 0.35);
+  --glass-bg-strong: rgba(15, 23, 42, 0.55);
+  --glass-border: rgba(255, 255, 255, 0.05);
+  --glass-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.2), 0 1px 4px -1px rgba(0, 0, 0, 0.1);
+  --glass-shadow-hover: 0 8px 24px -4px rgba(0, 0, 0, 0.3), 0 2px 8px -1px rgba(0, 0, 0, 0.15);
+}
+
+:root[data-glass-intensity="2"] {
+  --glass-bg: rgba(255, 255, 255, 0.55);
+  --glass-bg-strong: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.25);
+  --glass-shadow: 0 8px 32px -8px rgba(15, 23, 42, 0.08), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+  --glass-shadow-hover: 0 12px 40px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+}
+[data-theme="dark"]:root[data-glass-intensity="2"] {
+  --glass-bg: rgba(15, 23, 42, 0.55);
+  --glass-bg-strong: rgba(15, 23, 42, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.3), 0 2px 8px -2px rgba(0, 0, 0, 0.2);
+  --glass-shadow-hover: 0 12px 40px -8px rgba(0, 0, 0, 0.4), 0 4px 12px -2px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-glass-intensity="3"] {
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-bg-strong: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.35);
+  --glass-shadow: 0 12px 40px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+  --glass-shadow-hover: 0 16px 48px -8px rgba(15, 23, 42, 0.16), 0 6px 16px -2px rgba(15, 23, 42, 0.08);
+}
+[data-theme="dark"]:root[data-glass-intensity="3"] {
+  --glass-bg: rgba(15, 23, 42, 0.7);
+  --glass-bg-strong: rgba(15, 23, 42, 0.85);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.4), 0 4px 12px -2px rgba(0, 0, 0, 0.25);
+  --glass-shadow-hover: 0 16px 48px -8px rgba(0, 0, 0, 0.5), 0 6px 16px -2px rgba(0, 0, 0, 0.3);
+}
+
+/* Disable glass completely - use solid surfaces */
+html[data-glass="false"] .glass,
+html[data-glass="false"] .sidebar,
+html[data-glass="false"] .topbar,
+html[data-glass="false"] .card,
+html[data-glass="false"] .modal,
+html[data-glass="false"] .modal-backdrop,
+html[data-glass="false"] .toast,
+html[data-glass="false"] .btn-ghost,
+html[data-glass="false"] .btn-soft,
+html[data-glass="false"] .input,
+html[data-glass="false"] .select,
+html[data-glass="false"] .textarea,
+html[data-glass="false"] .nav-item.is-active,
+html[data-glass="false"] .drive-pill,
+html[data-glass="false"] .progress,
+html[data-glass="false"] .table-wrap,
+html[data-glass="false"] .empty,
+html[data-glass="false"] .welcome,
+html[data-glass="false"] .settings-card,
+html[data-glass="false"] .cat-row,
+html[data-glass="false"] .budget-hero,
+html[data-glass="false"] .budget-card,
+html[data-glass="false"] .status-pill,
+html[data-glass="false"] .month-picker,
+html[data-glass="false"] .chip,
+html[data-glass="false"] .segmented,
+html[data-glass="false"] .theme-choice {
+  background: var(--surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+html[data-glass="false"] .card:hover {
+  box-shadow: var(--shadow) !important;
+  transform: none !important;
+}
+
+html[data-glass="false"] .sidebar,
+html[data-glass="false"] .topbar {
+  box-shadow: var(--shadow) !important;
+}
+
+html[data-glass="false"] .modal {
+  background: var(--surface-2) !important;
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.25) !important;
+}
+
+html[data-glass="false"] .toast {
+  background: var(--surface-2) !important;
+  box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.15) !important;
+}
+
+html[data-glass="false"] .btn-ghost:hover {
+  background: var(--surface-2) !important;
+}
+
+html[data-glass="false"] .nav-item.is-active {
+  background: var(--surface-2) !important;
+}
+
+html[data-glass="false"] .input:focus,
+html[data-glass="false"] .select:focus,
+html[data-glass="false"] .textarea:focus {
+  background: var(--surface-2) !important;
+}
+
 /* ---------- Scrollbar glass ---------- */
 ::-webkit-scrollbar {
   width: 8px;

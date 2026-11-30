@@ -12,11 +12,13 @@
 
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const PAYMENT_LABELS = { dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', pix: 'PIX', transferencia: 'Transferência', outro: 'Outro' };
+  const PAYMENT_SHORT = { dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', pix: 'PIX', transferencia: 'Transf.', outro: '' };
 
   const ui = {
     view: 'dashboard',
     month: Store.smartMonthKey(),
-    txFilter: { search: '', type: 'all', category: 'all' }
+    txFilter: { search: '', type: 'all', category: 'all', payment: 'all', installments: 'all' }
   };
 
   let modalOnClose = null;
@@ -50,6 +52,24 @@
   function monthTick(key) {
     const parts = String(key).split('-').map(Number);
     return `${(MONTHS[(parts[1] || 1) - 1] || '').slice(0, 3)}/${String(parts[0]).slice(2)}`;
+  }
+  function monthInputValue(ym) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return '';
+    return `${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+  }
+  function parseMonthInput(value) {
+    const digits = String(value || '').replace(/\D/g, '').slice(0, 6);
+    if (digits.length !== 6) return '';
+    const month = Number(digits.slice(0, 2));
+    if (month < 1 || month > 12) return '';
+    return `${digits.slice(2)}-${String(month).padStart(2, '0')}`;
+  }
+  function maskMonthInput(el) {
+    el.addEventListener('input', () => {
+      const digits = el.value.replace(/\D/g, '').slice(0, 6);
+      el.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+      el.classList.remove('is-invalid');
+    });
   }
   function dateBR(iso) {
     if (!iso || typeof iso !== 'string') return '';
@@ -108,6 +128,15 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = resolved === 'dark' ? '#0b1020' : '#4f46e5';
     $$('.theme-choice').forEach((el) => el.classList.toggle('is-active', el.dataset.themeChoice === theme));
+    applyGlassSettings();
+  }
+
+  function applyGlassSettings() {
+    const s = Store.get().settings;
+    const enabled = s.glass !== false;
+    const intensity = s.glassIntensity ?? 2;
+    document.documentElement.dataset.glass = enabled ? 'true' : 'false';
+    document.documentElement.dataset.glassIntensity = String(intensity);
   }
 
   /* ---------- toast ---------- */
@@ -198,39 +227,13 @@
       });
     });
   }
-  function driveChoiceDialog(localCount, remoteCount, remoteDate) {
-    return new Promise((resolve) => {
-      let done = false;
-      const finish = (value) => {
-        if (done) return;
-        done = true;
-        modalOnClose = null;
-        closeModal();
-        resolve(value);
-      };
-      openModal({
-        title: 'Dados encontrados no Google Drive',
-        body: `<p class="modal-text">O arquivo do Drive já tem <strong>${remoteCount} lançamento(s)</strong>, atualizado em ${esc(dateBR(remoteDate))}. Este navegador tem <strong>${localCount}</strong>.</p>
-          <p class="modal-text muted" style="margin-top:8px">Escolha qual conjunto deve continuar. O outro será preservado como cópia de segurança no Drive.</p>`,
-        foot: `<button class="btn btn-ghost" data-later>Decidir depois</button>
-          <button class="btn btn-ghost" data-local>Manter locais</button>
-          <button class="btn btn-primary" data-remote>Usar dados do Drive</button>`,
-        onClose: () => { if (!done) { done = true; resolve(null); } },
-        onMount: (modal) => {
-          modal.querySelector('[data-later]').onclick = () => finish(null);
-          modal.querySelector('[data-local]').onclick = () => finish('local');
-          modal.querySelector('[data-remote]').onclick = () => finish('remote');
-        }
-      });
-    });
-  }
-
   /* ---------- chrome / navegação ---------- */
   function updateChrome() {
     const titles = {
       dashboard: 'Visão geral',
       transactions: 'Lançamentos',
       budget: 'Orçamento',
+      subscriptions: 'Assinaturas',
       reports: 'Relatórios',
       settings: 'Configurações'
     };
@@ -238,8 +241,9 @@
       dashboard: `Resumo de ${monthName(ui.month)}`,
       transactions: `Todos os lançamentos de ${monthName(ui.month)}`,
       budget: `Planejamento de ${monthName(ui.month)}`,
+      subscriptions: 'Contas recorrentes e assinaturas',
       reports: `Análise de ${monthName(ui.month)}`,
-      settings: 'Preferências, backup e Google Drive'
+      settings: 'Preferências, backup e sincronização'
     };
     $('#view-title').textContent = titles[ui.view] || 'Finanças';
     $('#view-subtitle').textContent = subs[ui.view] || '';
@@ -261,6 +265,7 @@
     if (ui.view === 'dashboard') renderDashboard(root);
     else if (ui.view === 'transactions') renderTransactions(root);
     else if (ui.view === 'budget') renderBudget(root);
+    else if (ui.view === 'subscriptions') renderSubscriptions(root);
     else if (ui.view === 'reports') renderReports(root);
     else if (ui.view === 'settings') renderSettings(root);
     updateDriveUI();
@@ -285,11 +290,13 @@
   function txRow(t) {
     const cat = Store.categoryById(t.categoryId) || { name: 'Outros', icon: '📦', color: '#94a3b8' };
     const sign = t.type === 'receita' ? '+' : '−';
+    const pm = t.paymentMethod && t.paymentMethod !== 'outro' ? PAYMENT_SHORT[t.paymentMethod] : '';
+    const inst = t.installment ? ` (${t.installment.current}/${t.installment.total})` : '';
     return `<button class="tx-row" type="button" data-tx-edit="${esc(t.id)}">
       <span class="tx-avatar">${esc(cat.icon)}</span>
       <span class="tx-main">
         <span class="tx-desc">${esc(t.description)}</span>
-        <span class="tx-meta">${dateShort(t.date)}<i class="dot-sep"></i>${esc(cat.name)}</span>
+        <span class="tx-meta">${dateShort(t.date)}<i class="dot-sep"></i>${esc(cat.name)}${pm ? `<i class="dot-sep"></i>${esc(pm)}` : ''}${inst}</span>
       </span>
       <span class="tx-amount ${t.type === 'receita' ? 'income' : 'expense'}">${sign} ${money(t.amount)}</span>
     </button>`;
@@ -299,6 +306,29 @@
     if (item.pct > 100) return 'red';
     if (item.pct >= 80) return 'amber';
     return 'green';
+  }
+
+  function creditSummary(list) {
+    const expenses = list.filter((t) => t.type === 'despesa');
+    const credit = expenses.filter((t) => t.paymentMethod === 'credito');
+    const installments = expenses.filter((t) => t.installment && t.installment.total > 1);
+    return {
+      creditTotal: credit.reduce((a, b) => a + b.amount, 0),
+      creditCount: credit.length,
+      installmentTotal: installments.reduce((a, b) => a + b.amount, 0),
+      installmentCount: installments.length
+    };
+  }
+
+  function activeSubscriptionsTotal(monthKey) {
+    const ref = monthKey || Store.currentMonthKey();
+    const active = Store.getSubscriptions().filter((s) => {
+      if (!s.active || s.type !== 'despesa') return false;
+      const start = s.startDate.slice(0, 7);
+      const end = s.endDate ? s.endDate.slice(0, 7) : null;
+      return start <= ref && (!end || end >= ref);
+    });
+    return { total: active.reduce((a, b) => a + b.amount, 0), count: active.length };
   }
 
   /* ---------- dashboard ---------- */
@@ -311,6 +341,8 @@
     const budgetItems = budget.items.filter((i) => i.budget > 0);
     const hasAny = state.transactions.length > 0;
     const recent = s.transactions.slice(0, 6);
+    const credit = creditSummary(s.transactions);
+    const subsInfo = activeSubscriptionsTotal(ui.month);
 
     const budgetFoot = budget.totalBudget > 0
       ? `${pct(budget.totalPct)} do orçamento de ${money(budget.totalBudget)}`
@@ -325,7 +357,7 @@
         <div>
           <div class="eyebrow">Comece agora</div>
           <h2>Organize suas finanças em minutos</h2>
-          <p class="muted">Registre receitas e despesas, defina orçamentos e acompanhe a evolução. Os dados ficam salvos neste navegador e podem ser sincronizados com o Google Drive.</p>
+          <p class="muted">Registre receitas e despesas, defina orçamentos e acompanhe a evolução. Os dados ficam salvos neste navegador e podem ser sincronizados com a nuvem.</p>
         </div>
         <div class="btn-row">
           <button class="btn btn-primary" data-action="new">${icon('plus')}Novo lançamento</button>
@@ -339,6 +371,33 @@
       ${statCard({ label: 'Receitas', value: s.income, icon: 'trend-up', tone: 'green', foot: `Entradas de ${monthName(ui.month, true)}` })}
       ${statCard({ label: 'Despesas', value: s.expense, icon: 'trend-down', tone: 'red', foot: budgetFoot })}
       ${statCard({ label: 'Saldo acumulado', value: total, icon: 'database', negative: total < 0, foot: 'Receitas menos despesas desde o início' })}
+    </div>
+
+    <div class="quick-stats">
+      <button class="quick-stat" type="button" data-go="transactions" data-go-payment="credito">
+        <span class="quick-ico red">${icon('card')}</span>
+        <span class="quick-info">
+          <span class="quick-label">Cartão de crédito</span>
+          <span class="quick-value">${money(credit.creditTotal)}</span>
+          <span class="quick-foot">${credit.creditCount ? `${credit.creditCount} compra(s) no crédito` : 'Nenhuma compra no crédito'}</span>
+        </span>
+      </button>
+      <button class="quick-stat" type="button" data-go="transactions" data-go-installments="yes">
+        <span class="quick-ico amber">${icon('receipt')}</span>
+        <span class="quick-info">
+          <span class="quick-label">Parcelas no mês</span>
+          <span class="quick-value">${money(credit.installmentTotal)}</span>
+          <span class="quick-foot">${credit.installmentCount ? `${credit.installmentCount} parcela(s) em andamento` : 'Sem parcelamentos neste mês'}</span>
+        </span>
+      </button>
+      <button class="quick-stat" type="button" data-go="subscriptions">
+        <span class="quick-ico green">${icon('refresh')}</span>
+        <span class="quick-info">
+          <span class="quick-label">Assinaturas ativas</span>
+          <span class="quick-value">${money(subsInfo.total)}<small>/mês</small></span>
+          <span class="quick-foot">${subsInfo.count ? `${subsInfo.count} recorrência(s)` : 'Nenhuma assinatura ativa'}</span>
+        </span>
+      </button>
     </div>`;
 
     const donutItems = s.byCategory.slice(0, 5).map((x) => ({ label: x.category.name, value: x.total, color: x.category.color }));
@@ -438,7 +497,18 @@
     }
 
     root.querySelectorAll('[data-go]').forEach((el) => {
-      el.addEventListener('click', () => setView(el.dataset.go));
+      el.addEventListener('click', () => {
+        if (el.dataset.goPayment || el.dataset.goInstallments) {
+          ui.txFilter = {
+            search: '',
+            type: 'all',
+            category: 'all',
+            payment: el.dataset.goPayment || 'all',
+            installments: el.dataset.goInstallments || 'all'
+          };
+        }
+        setView(el.dataset.go);
+      });
     });
     root.querySelectorAll('[data-action="new"]').forEach((el) => {
       el.addEventListener('click', () => openTransactionModal());
@@ -459,6 +529,9 @@
     return s.transactions.filter((t) => {
       if (f.type !== 'all' && t.type !== f.type) return false;
       if (f.category !== 'all' && t.categoryId !== f.category) return false;
+      if (f.payment !== 'all' && (t.paymentMethod || 'outro') !== f.payment) return false;
+      if (f.installments === 'yes' && !t.installment) return false;
+      if (f.installments === 'no' && t.installment) return false;
       if (search) {
         const cat = Store.categoryById(t.categoryId);
         const hay = `${t.description} ${t.notes} ${cat ? cat.name : ''}`.toLowerCase();
@@ -489,6 +562,20 @@
           <option value="all">Todas as categorias</option>
           ${typeOptions}
         </select>
+        <select class="select" id="tx-payment-filter" style="max-width:180px">
+          <option value="all">Todas as formas</option>
+          <option value="credito" ${ui.txFilter.payment === 'credito' ? 'selected' : ''}>Cartão de crédito</option>
+          <option value="debito" ${ui.txFilter.payment === 'debito' ? 'selected' : ''}>Débito</option>
+          <option value="pix" ${ui.txFilter.payment === 'pix' ? 'selected' : ''}>PIX</option>
+          <option value="dinheiro" ${ui.txFilter.payment === 'dinheiro' ? 'selected' : ''}>Dinheiro</option>
+          <option value="transferencia" ${ui.txFilter.payment === 'transferencia' ? 'selected' : ''}>Transferência</option>
+          <option value="outro" ${ui.txFilter.payment === 'outro' ? 'selected' : ''}>Outro</option>
+        </select>
+        <select class="select" id="tx-installment-filter" style="max-width:170px">
+          <option value="all">Todas as compras</option>
+          <option value="yes" ${ui.txFilter.installments === 'yes' ? 'selected' : ''}>Parceladas</option>
+          <option value="no" ${ui.txFilter.installments === 'no' ? 'selected' : ''}>À vista</option>
+        </select>
       </div>
       <div class="actions">
         <button class="btn btn-ghost" id="tx-export">${icon('download')}Exportar CSV</button>
@@ -501,8 +588,12 @@
     const searchInput = $('#tx-search');
     const typeSelect = $('#tx-type');
     const catSelect = $('#tx-category');
+    const paymentSelect = $('#tx-payment-filter');
+    const instSelect = $('#tx-installment-filter');
     searchInput.value = ui.txFilter.search;
     catSelect.value = ui.txFilter.category;
+    paymentSelect.value = ui.txFilter.payment;
+    instSelect.value = ui.txFilter.installments;
 
     searchInput.addEventListener('input', (e) => {
       ui.txFilter.search = e.target.value;
@@ -519,6 +610,14 @@
     });
     catSelect.addEventListener('change', (e) => {
       ui.txFilter.category = e.target.value;
+      renderTxList();
+    });
+    paymentSelect.addEventListener('change', (e) => {
+      ui.txFilter.payment = e.target.value;
+      renderTxList();
+    });
+    instSelect.addEventListener('change', (e) => {
+      ui.txFilter.installments = e.target.value;
       renderTxList();
     });
     $('#tx-new').onclick = () => openTransactionModal();
@@ -538,11 +637,15 @@
     if (!summaryEl || !listEl) return;
     const income = list.filter((t) => t.type === 'receita').reduce((a, b) => a + b.amount, 0);
     const expense = list.filter((t) => t.type === 'despesa').reduce((a, b) => a + b.amount, 0);
+    const credit = list.filter((t) => t.type === 'despesa' && t.paymentMethod === 'credito').reduce((a, b) => a + b.amount, 0);
+    const installments = list.filter((t) => t.type === 'despesa' && t.installment).length;
     summaryEl.innerHTML = `<div class="mini-stats">
       <span><strong>${list.length}</strong> lançamento(s)</span><span class="sep"></span>
       <span>Receitas <strong class="green">${money(income)}</strong></span>
       <span>Despesas <strong class="red">${money(expense)}</strong></span>
       <span>Saldo <strong>${money(income - expense)}</strong></span>
+      ${credit > 0 ? `<span class="sep"></span><span>Cartão de crédito <strong class="red">${money(credit)}</strong></span>` : ''}
+      ${installments > 0 ? `<span><strong>${installments}</strong> parcela(s)</span>` : ''}
     </div>`;
 
     if (!list.length) {
@@ -560,6 +663,9 @@
 
     const rows = list.map((t) => {
       const cat = Store.categoryById(t.categoryId) || { name: 'Outros', icon: '📦', color: '#94a3b8' };
+      const pm = t.paymentMethod || 'outro';
+      const payBadge = pm !== 'outro' ? `<span class="payment-badge ${pm}">${PAYMENT_LABELS[pm]}</span>` : '<span class="muted">—</span>';
+      const instBadge = t.installment ? `<span class="installment-badge">${t.installment.current}/${t.installment.total}</span>` : '';
       return `<tr>
         <td class="date-cell">${dateBR(t.date)}</td>
         <td class="desc-cell">
@@ -567,6 +673,7 @@
           ${t.notes ? `<div class="muted" style="font-size:10.5px;margin-top:1px">${esc(t.notes)}</div>` : ''}
         </td>
         <td><span class="chip"><i style="background:${esc(cat.color)}"></i>${esc(cat.name)}</span></td>
+        <td>${payBadge}${instBadge}</td>
         <td class="num"><span class="${t.type === 'receita' ? 'amount-income' : 'amount-expense'}">${t.type === 'receita' ? '+' : '−'} ${money(t.amount)}</span></td>
         <td class="actions-cell">
           <button class="icon-btn" data-edit="${esc(t.id)}" title="Editar">${icon('pencil')}</button>
@@ -576,7 +683,7 @@
     }).join('');
 
     listEl.innerHTML = `<div class="table-wrap"><table class="table">
-      <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="num">Valor</th><th class="actions-cell"></th></tr></thead>
+      <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Pagamento</th><th class="num">Valor</th><th class="actions-cell"></th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`;
 
@@ -611,6 +718,9 @@
     const catOptions = (type, selected) => catsFor(type).map((c) =>
       `<option value="${esc(c.id)}" ${c.id === selected ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`
     ).join('');
+    const paymentOptions = [['dinheiro','Dinheiro'],['debito','Débito'],['credito','Crédito'],['pix','PIX'],['transferencia','Transferência'],['outro','Outro']].map(([v,l]) =>
+      `<option value="${v}" ${tx && tx.paymentMethod === v ? 'selected' : ''}>${l}</option>`
+    ).join('');
 
     openModal({
       title: editing ? 'Editar lançamento' : 'Novo lançamento',
@@ -620,12 +730,16 @@
           <label>${icon('trend-down')}<input type="radio" name="tx-type" value="despesa" ${initialType === 'despesa' ? 'checked' : ''}>Despesa</label>
         </div>
         <div class="field-row">
-          <div class="field"><span>Valor</span><div class="money-input"><span class="prefix">R$</span><input class="input" id="tx-amount" inputmode="decimal" placeholder="0,00" value="${tx ? String(tx.amount).replace('.', ',') : ''}" required></div></div>
+          <div class="field"><span>Valor <span class="muted">(por parcela, se parcelado)</span></span><div class="money-input"><span class="prefix">R$</span><input class="input" id="tx-amount" inputmode="decimal" placeholder="0,00" value="${tx ? String(tx.amount).replace('.', ',') : ''}" required></div></div>
           <div class="field"><span>Data</span><input class="input" type="date" id="tx-date" value="${esc(date)}" required></div>
         </div>
         <div class="field"><span>Descrição</span><input class="input" id="tx-desc" maxlength="120" placeholder="Ex.: Supermercado, salário..." value="${tx ? esc(tx.description) : ''}" required></div>
         <div class="field"><span>Categoria</span><select class="select" id="tx-cat">${catOptions(initialType, tx && tx.categoryId)}</select></div>
-        <div class="field"><span>Observações <span class="muted">(opcional)</span></span><textarea class="textarea" id="tx-notes" maxlength="500" placeholder="Alguma anotação...">${tx ? esc(tx.notes) : ''}</textarea></div>
+        <div class="field"><span>Forma de pagamento</span><select class="select" id="tx-payment">${paymentOptions}</select></div>
+        <div class="field-row">
+          <div class="field"><span>Parcelas <span class="muted">(${tx ? 'definido na criação' : 'opcional'})</span></span><input class="input" type="number" id="tx-installments" min="1" max="48" placeholder="1" value="${tx && tx.installment ? tx.installment.total : ''}" ${tx ? 'disabled title="O parcelamento é definido ao criar o lançamento"' : ''}></div>
+          <div class="field"><span>Observações <span class="muted">(opcional)</span></span><textarea class="textarea" id="tx-notes" maxlength="500" placeholder="Alguma anotação...">${tx ? esc(tx.notes) : ''}</textarea></div>
+        </div>
       </form>`,
       foot: `<button class="btn btn-ghost" data-cancel>Cancelar</button><button class="btn btn-primary" id="tx-save">${editing ? 'Salvar alterações' : 'Adicionar lançamento'}</button>`,
       onMount: (modal) => {
@@ -668,12 +782,15 @@
             dateInput.focus();
             return;
           }
+          const installmentsCount = Math.max(1, Math.min(48, Number(modal.querySelector('#tx-installments').value) || 1));
           const payload = {
             type,
             amount: value,
             description,
             date: dateValue,
             categoryId: catSelect.value,
+            paymentMethod: modal.querySelector('#tx-payment').value,
+            installment: installmentsCount > 1 ? { total: installmentsCount } : null,
             notes: modal.querySelector('#tx-notes').value.trim()
           };
           try {
@@ -682,7 +799,7 @@
             ui.month = dateValue.slice(0, 7);
             modalOnClose = null;
             closeModal();
-            toast(editing ? 'Lançamento atualizado.' : 'Lançamento adicionado.', 'success');
+            toast(editing ? 'Lançamento atualizado.' : installmentsCount > 1 ? `${installmentsCount} parcelas adicionadas.` : 'Lançamento adicionado.', 'success');
           } catch (err) {
             toast(err.message, 'error');
           }
@@ -852,7 +969,217 @@
     });
   }
 
-  /* ---------- relatórios ---------- */
+  /* ---------- assinaturas / recorrentes ---------- */
+  function renderSubscriptions(root) {
+    const subs = Store.getSubscriptions();
+    const current = ui.month;
+    const activeExpenses = subs.filter((s) => s.active && s.type === 'despesa' && s.startDate.slice(0, 7) <= current && (!s.endDate || s.endDate.slice(0, 7) >= current));
+    const activeIncomes = subs.filter((s) => s.active && s.type === 'receita' && s.startDate.slice(0, 7) <= current && (!s.endDate || s.endDate.slice(0, 7) >= current));
+    const monthlyExpense = activeExpenses.reduce((a, b) => a + b.amount, 0);
+    const monthlyIncome = activeIncomes.reduce((a, b) => a + b.amount, 0);
+
+    const rows = subs.map((s) => {
+      const cat = Store.categoryById(s.categoryId) || { name: 'Outros', icon: '📦', color: '#94a3b8' };
+      const ended = s.endDate && s.endDate.slice(0, 7) < current;
+      const scheduled = s.startDate.slice(0, 7) > current;
+      const status = !s.active ? 'Pausada' : ended ? 'Encerrada' : scheduled ? 'Agendada' : 'Ativa';
+      const statusClass = status === 'Ativa' ? 'green' : status === 'Pausada' ? 'amber' : 'muted';
+      return `<tr>
+        <td><div style="font-weight:550">${esc(s.name)}</div><div class="muted" style="font-size:10.5px">${PAYMENT_LABELS[s.paymentMethod] || s.paymentMethod}</div></td>
+        <td><span class="chip"><i style="background:${esc(cat.color)}"></i>${esc(cat.name)}</span></td>
+        <td class="num"><span class="${s.type === 'receita' ? 'amount-income' : 'amount-expense'}">${s.type === 'receita' ? '+' : '−'} ${money(s.amount)}</span></td>
+        <td class="num">${s.dayOfMonth}</td>
+        <td>${esc(monthName(s.startDate.slice(0, 7), true))}</td>
+        <td>${s.endDate ? esc(monthName(s.endDate.slice(0, 7), true)) : '<span class="muted">Sem fim</span>'}</td>
+        <td><span class="badge ${statusClass}">${status}</span></td>
+        <td class="actions-cell">
+          <button class="icon-btn" data-sub-toggle="${esc(s.id)}" title="${s.active ? 'Pausar' : 'Retomar'}">${icon(s.active ? 'pause' : 'play')}</button>
+          <button class="icon-btn" data-sub-edit="${esc(s.id)}" title="Editar">${icon('pencil')}</button>
+          <button class="icon-btn danger" data-sub-del="${esc(s.id)}" title="Excluir">${icon('trash')}</button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    const emptyHtml = subs.length === 0
+      ? emptyState('refresh', 'Nenhuma assinatura', 'Adicione contas recorrentes como Netflix, Spotify, aluguel, etc. Elas serão lançadas automaticamente todo mês.', `<button class="btn btn-primary btn-sm" id="sub-empty-new">${icon('plus')}Nova assinatura</button>`)
+      : '';
+
+    root.innerHTML = `<div class="page-actions">
+      <div></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="sub-new">${icon('plus')}Nova assinatura</button>
+      </div>
+    </div>
+    ${subs.length > 0 ? `<div class="mini-stats">
+      <span><strong>${subs.length}</strong> assinatura(s)</span><span class="sep"></span>
+      <span>Despesas recorrentes <strong class="red">${money(monthlyExpense)}/mês</strong></span>
+      ${monthlyIncome > 0 ? `<span>Receitas recorrentes <strong class="green">${money(monthlyIncome)}/mês</strong></span>` : ''}
+    </div>` : ''}
+    ${subs.length > 0 ? `<div class="table-wrap"><table class="table">
+      <thead><tr><th>Nome</th><th>Categoria</th><th class="num">Valor</th><th class="num">Dia</th><th>Início</th><th>Fim</th><th>Status</th><th class="actions-cell"></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>` : emptyHtml}
+    <div class="note" style="margin-top:16px">${icon('info')}<span>Assinaturas geram lançamentos automaticamente a partir do mês de início. Sem retroatividade. Defina uma data final se a recorrência tiver prazo.</span></div>`;
+
+    const newBtn = $('#sub-new');
+    if (newBtn) newBtn.onclick = () => openSubscriptionModal();
+    const emptyNewBtn = $('#sub-empty-new');
+    if (emptyNewBtn) emptyNewBtn.onclick = () => openSubscriptionModal();
+    root.querySelectorAll('[data-sub-edit]').forEach((btn) => {
+      btn.onclick = () => openSubscriptionModal(Store.getSubscription(btn.dataset.subEdit));
+    });
+    root.querySelectorAll('[data-sub-toggle]').forEach((btn) => {
+      btn.onclick = () => handleToggleSubscription(btn.dataset.subToggle);
+    });
+    root.querySelectorAll('[data-sub-del]').forEach((btn) => {
+      btn.onclick = () => handleDeleteSubscription(btn.dataset.subDel);
+    });
+  }
+
+  function openSubscriptionModal(sub) {
+    const editing = !!sub;
+    const cats = Store.get().categories;
+    const expenseCats = cats.filter((c) => c.type === 'despesa');
+    const incomeCats = cats.filter((c) => c.type === 'receita');
+    const catOptions = (type, selected) => cats.filter((c) => c.type === type).map((c) =>
+      `<option value="${esc(c.id)}" ${c.id === selected ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`
+    ).join('');
+    const initialType = sub ? sub.type : 'despesa';
+    const paymentOptions = [['dinheiro','Dinheiro'],['debito','Débito'],['credito','Crédito'],['pix','PIX'],['transferencia','Transferência'],['outro','Outro']].map(([v,l]) =>
+      `<option value="${v}" ${sub && sub.paymentMethod === v ? 'selected' : ''}>${l}</option>`
+    ).join('');
+
+    openModal({
+      title: editing ? 'Editar assinatura' : 'Nova assinatura',
+      body: `<form id="sub-form" class="form-grid" novalidate>
+        <div class="segmented">
+          <label>${icon('trend-up')}<input type="radio" name="sub-type" value="receita" ${initialType === 'receita' ? 'checked' : ''}>Receita</label>
+          <label>${icon('trend-down')}<input type="radio" name="sub-type" value="despesa" ${initialType === 'despesa' ? 'checked' : ''}>Despesa</label>
+        </div>
+        <div class="field"><span>Nome</span><input class="input" id="sub-name" maxlength="80" placeholder="Ex.: Netflix, Spotify, Aluguel..." value="${sub ? esc(sub.name) : ''}" required></div>
+        <div class="field-row">
+          <div class="field"><span>Valor mensal</span><div class="money-input"><span class="prefix">R$</span><input class="input" id="sub-amount" inputmode="decimal" placeholder="0,00" value="${sub ? String(sub.amount).replace('.', ',') : ''}" required></div></div>
+          <div class="field"><span>Dia do mês</span><input class="input" type="number" id="sub-day" min="1" max="31" value="${sub ? sub.dayOfMonth : 1}"></div>
+        </div>
+        <div class="field"><span>Categoria</span><select class="select" id="sub-cat">${catOptions(initialType, sub && sub.categoryId)}</select></div>
+        <div class="field"><span>Forma de pagamento</span><select class="select" id="sub-payment">${paymentOptions}</select></div>
+        <div class="field-row">
+          <div class="field"><span>Início (mês)</span><input class="input" id="sub-start" inputmode="numeric" placeholder="MM/AAAA" maxlength="7" autocomplete="off" value="${monthInputValue(sub ? sub.startDate.slice(0, 7) : Store.smartMonthKey())}" required></div>
+          <div class="field"><span>Fim (opcional)</span><input class="input" id="sub-end" inputmode="numeric" placeholder="MM/AAAA" maxlength="7" autocomplete="off" value="${sub && sub.endDate ? monthInputValue(sub.endDate.slice(0, 7)) : ''}"></div>
+        </div>
+      </form>`,
+      foot: `<button class="btn btn-ghost" data-cancel>Cancelar</button><button class="btn btn-primary" id="sub-save">${editing ? 'Salvar' : 'Criar assinatura'}</button>`,
+      onMount: (modal) => {
+        const catSelect = modal.querySelector('#sub-cat');
+        const typeInputs = modal.querySelectorAll('input[name="sub-type"]');
+        typeInputs.forEach((radio) => {
+          radio.addEventListener('change', () => {
+            const selectedType = modal.querySelector('input[name="sub-type"]:checked').value;
+            const current = catSelect.value;
+            const cats = Store.get().categories.filter((c) => c.type === selectedType);
+            catSelect.innerHTML = cats.map((c) => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</option>`).join('');
+            if (cats.some((c) => c.id === current)) catSelect.value = current;
+          });
+        });
+        modal.querySelector('[data-cancel]').onclick = () => closeModal();
+        maskMonthInput(modal.querySelector('#sub-start'));
+        maskMonthInput(modal.querySelector('#sub-end'));
+        modal.querySelectorAll('input, select, textarea').forEach((el) => {
+          el.addEventListener('input', () => el.classList.remove('is-invalid'));
+        });
+        const submit = () => {
+          const nameInput = modal.querySelector('#sub-name');
+          const amountInput = modal.querySelector('#sub-amount');
+          const name = nameInput.value.trim();
+          const amount = parseMoney(amountInput.value);
+          if (!name) { nameInput.classList.add('is-invalid'); nameInput.focus(); return; }
+          if (!isFinite(amount) || amount <= 0) { amountInput.classList.add('is-invalid'); amountInput.focus(); toast('Informe um valor maior que zero.', 'error'); return; }
+          const type = modal.querySelector('input[name="sub-type"]:checked').value;
+          const startInput = modal.querySelector('#sub-start');
+          const startVal = parseMonthInput(startInput.value);
+          if (!startVal) {
+            startInput.classList.add('is-invalid');
+            startInput.focus();
+            toast('Informe o mês inicial no formato MM/AAAA.', 'error');
+            return;
+          }
+          const endInput = modal.querySelector('#sub-end');
+          let endVal = null;
+          if (endInput.value.trim()) {
+            endVal = parseMonthInput(endInput.value);
+            if (!endVal) {
+              endInput.classList.add('is-invalid');
+              endInput.focus();
+              toast('Informe o mês final no formato MM/AAAA.', 'error');
+              return;
+            }
+          }
+          if (endVal && endVal < startVal) {
+            endInput.classList.add('is-invalid');
+            toast('A data final não pode ser anterior à inicial.', 'error');
+            return;
+          }
+          const payload = {
+            name,
+            type,
+            amount,
+            categoryId: catSelect.value,
+            paymentMethod: modal.querySelector('#sub-payment').value,
+            startDate: startVal + '-01',
+            endDate: endVal ? endVal + '-01' : null,
+            dayOfMonth: Number(modal.querySelector('#sub-day').value) || 1,
+            active: true
+          };
+          try {
+            if (editing) Store.updateSubscription(sub.id, payload);
+            else Store.addSubscription(payload);
+            modalOnClose = null;
+            closeModal();
+            toast(editing ? 'Assinatura atualizada.' : 'Assinatura criada.', 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+          }
+        };
+        modal.querySelector('#sub-save').onclick = submit;
+        modal.querySelector('#sub-form').addEventListener('submit', (e) => { e.preventDefault(); submit(); });
+      }
+    });
+  }
+
+  async function handleToggleSubscription(id) {
+    const sub = Store.getSubscription(id);
+    if (!sub) return;
+    const pausing = sub.active;
+    const ok = await confirmDialog({
+      title: pausing ? 'Pausar assinatura' : 'Retomar assinatura',
+      message: pausing
+        ? `Pausar "${sub.name}"? Os lançamentos deste mês em diante serão removidos até você retomar.`
+        : `Retomar "${sub.name}"? Os lançamentos deste mês em diante serão recriados.`,
+      confirmLabel: pausing ? 'Pausar' : 'Retomar',
+      danger: pausing
+    });
+    if (!ok) return;
+    try {
+      Store.updateSubscription(id, { active: !pausing });
+      toast(pausing ? 'Assinatura pausada.' : 'Assinatura retomada.', 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  async function handleDeleteSubscription(id) {
+    const sub = Store.getSubscription(id);
+    if (!sub) return;
+    const ok = await confirmDialog({
+      title: 'Excluir assinatura',
+      message: `Excluir "${sub.name}" (${money(sub.amount)}/mês)? Os lançamentos deste mês em diante serão removidos; os meses anteriores permanecem.`,
+      confirmLabel: 'Excluir',
+      danger: true
+    });
+    if (!ok) return;
+    Store.deleteSubscription(id);
+    toast('Assinatura excluída.', 'success');
+  }
   function renderReports(root) {
     const s = Store.getMonth(ui.month);
     const series = Store.getSeries(ui.month, 12);
@@ -861,6 +1188,8 @@
     const maxCat = Math.max(1, ...s.byCategory.map((c) => c.total));
     const seriesTotal = series.reduce((a, b) => a + b.income + b.expense, 0);
     const savings = s.savingsRate == null ? '—' : pct(s.savingsRate, 1);
+    const credit = creditSummary(s.transactions);
+    const subsInfo = activeSubscriptionsTotal(ui.month);
 
     const catRows = s.byCategory.map((c) => `<div class="category-report-row">
       <div class="category-report-name"><i style="background:${esc(c.category.color)}"></i><span>${esc(c.category.name)}</span></div>
@@ -914,6 +1243,38 @@
       </article>
       <article class="card col-12">
         <div class="card-head">
+          <div><div class="card-title">Cartão de crédito e recorrências</div><div class="card-sub">Separação de gastos do mês</div></div>
+          <button class="card-link" data-rep-credit>Ver compras no crédito</button>
+        </div>
+        <div class="quick-stats" style="margin:0">
+          <div class="quick-stat static">
+            <span class="quick-ico red">${icon('card')}</span>
+            <span class="quick-info">
+              <span class="quick-label">Cartão de crédito (besteira)</span>
+              <span class="quick-value">${money(credit.creditTotal)}</span>
+              <span class="quick-foot">${credit.creditCount ? `${credit.creditCount} compra(s) no crédito` : 'Nenhuma compra no crédito'}</span>
+            </span>
+          </div>
+          <div class="quick-stat static">
+            <span class="quick-ico amber">${icon('receipt')}</span>
+            <span class="quick-info">
+              <span class="quick-label">Parcelas no mês</span>
+              <span class="quick-value">${money(credit.installmentTotal)}</span>
+              <span class="quick-foot">${credit.installmentCount ? `${credit.installmentCount} parcela(s) em andamento` : 'Sem parcelamentos neste mês'}</span>
+            </span>
+          </div>
+          <div class="quick-stat static">
+            <span class="quick-ico green">${icon('refresh')}</span>
+            <span class="quick-info">
+              <span class="quick-label">Assinaturas ativas</span>
+              <span class="quick-value">${money(subsInfo.total)}<small>/mês</small></span>
+              <span class="quick-foot">${subsInfo.count ? `${subsInfo.count} recorrência(s)` : 'Nenhuma assinatura ativa'}</span>
+            </span>
+          </div>
+        </div>
+      </article>
+      <article class="card col-12">
+        <div class="card-head">
           <div><div class="card-title">Resumo de ${year}</div><div class="card-sub">Receitas, despesas e saldo mês a mês</div></div>
           <span class="badge ${ys.balance >= 0 ? 'green' : 'red'}">Saldo anual: ${money(ys.balance)}</span>
         </div>
@@ -945,6 +1306,11 @@
       toast('CSV do mês exportado.', 'success');
     };
     $('#rep-print').onclick = () => window.print();
+    const repCredit = $('[data-rep-credit]');
+    if (repCredit) repCredit.onclick = () => {
+      ui.txFilter = { search: '', type: 'all', category: 'all', payment: 'credito', installments: 'all' };
+      setView('transactions');
+    };
   }
 
   /* ---------- configurações ---------- */
@@ -953,12 +1319,15 @@
     const usage = Store.categoryUsage();
     const st = Drive.getStatus();
     const connected = Drive.isConnected();
+    const user = Drive.getUser();
     const sizeKb = Math.max(1, Math.round(new Blob([Store.exportJSON()]).size / 1024));
     const expenseCats = state.categories.filter((c) => c.type === 'despesa');
     const incomeCats = state.categories.filter((c) => c.type === 'receita');
     const statusClass = st.state === 'connected' ? 'ok' : st.state === 'syncing' ? 'sync' : st.state === 'error' ? 'err' : '';
     const statusLabel = st.state === 'connected' ? 'Conectado' : st.state === 'syncing' ? 'Sincronizando' : st.state === 'error' ? 'Erro' : st.state === 'connecting' ? 'Conectando' : 'Desconectado';
     const theme = state.settings.theme;
+    const glassEnabled = state.settings.glass !== false;
+    const glassIntensity = state.settings.glassIntensity ?? 2;
     const catRows = (cats) => cats.map((c) => `<div class="cat-row">
       <span class="cat-emoji">${esc(c.icon)}</span>
       <span class="cat-name">${esc(c.name)}</span>
@@ -972,40 +1341,52 @@
     root.innerHTML = `<div class="settings-grid">
       <section class="card settings-card">
         <div class="card-head">
-          <div><h2>Google Drive</h2><p class="card-sub">Guarde uma cópia dos dados na sua conta Google.</p></div>
+          <div><h2>Conta (Firebase)</h2><p class="card-sub">Sincronize seus dados entre dispositivos.</p></div>
           <span class="status-pill ${statusClass}" data-drive-pill><span class="dot"></span>${statusLabel}</span>
         </div>
         <div class="drive-status-box">
           <div><strong data-drive-status-text>${esc(st.state === 'error' ? (st.error && st.error.message) || 'Erro' : st.message)}</strong>
             <div>Última sincronização: <span data-drive-last-sync>${st.lastSyncAt ? relativeTime(st.lastSyncAt) : 'nunca'}</span></div>
           </div>
-          <div class="mono">${esc(Drive.FILE_NAME)}</div>
+          <div class="mono">${esc(connected && user ? user.email || user.uid : 'Não conectado')}</div>
         </div>
-        <div class="field">
-          <span>Client ID do OAuth</span>
-          <input class="input" id="drive-client-id" value="${esc(Drive.getClientId())}" placeholder="1234567890-abc...apps.googleusercontent.com" autocomplete="off" spellcheck="false">
-          <small>Salve o ID antes de conectar. Alterar o ID desconecta a conta atual.</small>
+        ${connected && user ? `<div class="settings-row" style="margin-bottom:12px">
+          <div class="settings-row-info"><strong>${esc(user.displayName || user.email)}</strong><span>Conta conectada ao Firebase</span></div>
+          <div class="btn-row"><button class="btn btn-danger-ghost btn-sm" id="firebase-signout">${icon('x')}Sair</button></div>
+        </div>` : `<div class="field">
+          <span>Configuração do Firebase</span>
+          <textarea class="textarea" id="firebase-config" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' style="font-family:monospace;font-size:11px">${esc(Drive.getConfig() ? JSON.stringify(Drive.getConfig()) : '')}</textarea>
+          <small>Aceita JSON puro ou o código completo: <code>const firebaseConfig = { ... }</code>. Copie do <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console → Configurações do projeto</a>.</small>
         </div>
-        <div class="btn-row">
-          <button class="btn btn-ghost" id="drive-save-id">Salvar Client ID</button>
-          <button class="btn btn-primary" id="drive-connect" style="${connected ? 'display:none' : ''}">${icon('cloud')}Conectar ao Drive</button>
-          <button class="btn btn-ghost" id="drive-sync" ${connected ? '' : 'disabled'}>${icon('refresh')}Sincronizar agora</button>
-          <button class="btn btn-danger-ghost" id="drive-disconnect" style="${connected ? '' : 'display:none'}">Desconectar</button>
-        </div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn btn-ghost" id="firebase-save-config">Salvar configuração</button>
+          <button class="btn btn-primary" id="firebase-signin" ${Drive.hasConfig() ? '' : 'disabled'}>${icon('cloud')}Entrar com Google</button>
+          <button class="btn btn-ghost" id="firebase-sync" ${connected ? '' : 'disabled'}>${icon('refresh')}Sincronizar agora</button>
+        </div>`}
         <label class="check" style="margin-top:12px"><input type="checkbox" id="drive-autosync" ${Drive.getAutoSync() ? 'checked' : ''}> Sincronizar automaticamente após alterações</label>
-        <label class="check" style="margin-top:8px"><input type="checkbox" id="drive-autoconnect" ${Drive.getAutoConnect() ? 'checked' : ''}> Reconectar ao abrir o app</label>
         <details class="help">
-          <summary>Como configurar o Google Drive (passo a passo)</summary>
+          <summary>Como configurar o Firebase (passo a passo)</summary>
           <ol>
-            <li>Acesse o <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a> e crie um projeto.</li>
-            <li>Em <strong>APIs e serviços → Biblioteca</strong>, ative a <strong>Google Drive API</strong>.</li>
-            <li>Configure a <strong>Tela de consentimento OAuth</strong> (tipo Externo) e adicione seu e-mail em <strong>Usuários de teste</strong>.</li>
-            <li>Em <strong>Credenciais</strong>, crie um <strong>ID do cliente OAuth</strong> do tipo <strong>Aplicativo da Web</strong>.</li>
-            <li>Em <strong>Origens JavaScript autorizadas</strong>, adicione <code>http://localhost:8080</code>.</li>
-            <li>Copie o Client ID, cole no campo acima e clique em <strong>Conectar ao Drive</strong>.</li>
+            <li>Acesse <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">console.firebase.google.com</a> e crie um projeto.</li>
+            <li>Em <strong>Authentication → Sign-in method</strong>, ative <strong>Google</strong>.</li>
+            <li>Em <strong>Firestore Database</strong>, crie um banco de dados (modo produção).</li>
+            <li>Em <strong>Project Settings → General</strong>, role até <strong>Your apps</strong> e clique em <strong>&lt;/&gt;</strong> (Web).</li>
+            <li>Copie o objeto <code>firebaseConfig</code> e cole no campo acima.</li>
+            <li>Clique em <strong>Salvar configuração</strong> e depois em <strong>Entrar com Google</strong>.</li>
           </ol>
-          <p>O app usa o escopo <code>drive.file</code>: ele só enxerga os arquivos que ele mesmo cria. O Client ID não é uma senha e pode ficar salvo neste navegador.</p>
-          <p>Abra o app por <code>http://localhost:8080</code> usando o <code>iniciar.bat</code>. O Google não aceita login em páginas abertas como arquivo local.</p>
+          <p>As regras de segurança do Firestore devem permitir que cada usuário acesse apenas seus dados:</p>
+          <pre style="font-size:10px;background:var(--surface-2);padding:8px;border-radius:6px;overflow-x:auto">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      match /backups/{backupId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+}</pre>
+          <p>O login com Google funciona em qualquer domínio. Os dados são sincronizados em tempo real entre todos os seus dispositivos.</p>
         </details>
       </section>
 
@@ -1033,7 +1414,7 @@
           <div class="settings-row-info"><strong>Apagar dados locais</strong><span>Remove lançamentos, orçamentos e categorias deste navegador.</span></div>
           <div class="btn-row"><button class="btn btn-danger-ghost btn-sm" id="data-clear">${icon('trash')}Apagar tudo</button></div>
         </div>
-        <div class="note">${icon('info')}<span>Com o Google Drive conectado, o app cria uma cópia de segurança no Drive antes de apagar ou substituir os dados. O arquivo principal é atualizado na sincronização seguinte.</span></div>
+        <div class="note">${icon('info')}<span>Com a conta conectada, o app cria uma cópia de segurança na nuvem antes de apagar ou substituir os dados.</span></div>
       </section>
 
       <section class="card settings-card">
@@ -1054,56 +1435,126 @@
             `<button class="theme-choice ${theme === t[0] ? 'is-active' : ''}" data-theme-choice="${t[0]}">${icon(t[2])}${t[1]}</button>`
           ).join('')}
         </div>
+        <div class="settings-divider"></div>
+        <div class="settings-row">
+          <div class="settings-row-info">
+            <strong>Modo Glass</strong>
+            <span>Efeito de vidro translúcido nas superfícies</span>
+          </div>
+          <label class="toggle">
+            <input type="checkbox" id="glass-enabled" ${glassEnabled ? 'checked' : ''}>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div class="settings-row" id="glass-intensity-row" style="${glassEnabled ? '' : 'display:none'}">
+          <div class="settings-row-info">
+            <strong>Intensidade do vidro</strong>
+            <span>Controla a opacidade e o desfoque das superfícies</span>
+          </div>
+          <div class="glass-intensity-slider">
+            <input type="range" id="glass-intensity" min="0" max="3" value="${glassIntensity}" step="1">
+            <div class="intensity-labels">
+              <span>Sólido</span>
+              <span>Leve</span>
+              <span>Médio</span>
+              <span>Forte</span>
+            </div>
+          </div>
+        </div>
       </section>
 
       <section class="card settings-card">
-        <div class="card-head"><div><h2>Sobre</h2><p class="card-sub">Finanças Pessoais · versão 1.2</p></div></div>
+        <div class="card-head"><div><h2>Sobre</h2><p class="card-sub">Finanças Pessoais · versão 1.7</p></div></div>
         <dl class="kv">
           <dt>Lançamentos</dt><dd>${state.transactions.length}</dd>
+          <dt>Assinaturas</dt><dd>${state.subscriptions.length}</dd>
           <dt>Categorias</dt><dd>${state.categories.length}</dd>
           <dt>Formato dos dados</dt><dd>JSON v${Store.VERSION}, independente de plataforma</dd>
-          <dt>Armazenamento</dt><dd>localStorage + Google Drive (opcional)</dd>
+          <dt>Armazenamento</dt><dd>localStorage + Firebase (opcional)</dd>
           <dt>Portabilidade</dt><dd>O mesmo JSON poderá ser usado na futura versão para Windows.</dd>
         </dl>
-        <div class="note" style="margin-top:14px">${icon('info')}<span>Este app não envia seus dados para nenhum servidor além do seu próprio Google Drive. Não há anúncios nem rastreamento.</span></div>
+        <div class="note" style="margin-top:14px">${icon('info')}<span>Este app não envia seus dados para nenhum servidor além do seu próprio Firebase. Não há anúncios nem rastreamento.</span></div>
       </section>
     </div>`;
 
-    /* eventos do Drive */
-    $('#drive-save-id').onclick = () => {
-      const input = $('#drive-client-id');
-      const id = input.value.trim();
-      if (!id) {
-        input.classList.add('is-invalid');
-        input.focus();
-        toast('Cole o Client ID criado no Google Cloud.', 'error');
-        return;
-      }
-      Drive.setClientId(id);
-      toast('Client ID salvo. Agora clique em conectar.', 'success');
-      updateDriveUI();
-    };
-    $('#drive-connect').onclick = handleDriveConnect;
-    $('#drive-sync').onclick = handleDriveSync;
-    $('#drive-disconnect').onclick = async () => {
-      const ok = await confirmDialog({
-        title: 'Desconectar do Google Drive',
-        message: 'Os dados continuam salvos neste navegador e o arquivo permanece no seu Drive. Deseja desconectar?',
-        confirmLabel: 'Desconectar'
-      });
-      if (!ok) return;
-      Drive.disconnect();
-      toast('Google Drive desconectado.', 'info');
-      render();
-    };
-    $('#drive-autosync').onchange = (e) => {
-      Drive.setAutoSync(e.target.checked);
-      toast(e.target.checked ? 'Sincronização automática ativada.' : 'Sincronização automática desativada.', 'info');
-    };
-    $('#drive-autoconnect').onchange = (e) => {
-      Drive.setAutoConnect(e.target.checked);
-      toast(e.target.checked ? 'Reconexão automática ativada.' : 'Reconexão automática desativada.', 'info');
-    };
+    /* eventos do Firebase */
+    const saveConfigBtn = $('#firebase-save-config');
+    if (saveConfigBtn) {
+      saveConfigBtn.onclick = () => {
+        const input = $('#firebase-config');
+        let text = input.value.trim();
+        if (!text) {
+          input.classList.add('is-invalid');
+          toast('Cole a configuração do Firebase.', 'error');
+          return;
+        }
+        // Accept both raw JSON and "const firebaseConfig = {...}" format
+        try {
+          let config;
+          // Try direct JSON parse first
+          try {
+            config = JSON.parse(text);
+          } catch {
+            // Try to extract firebaseConfig object from "const firebaseConfig = {...}"
+            const match = text.match(/firebaseConfig\s*=\s*(\{[\s\S]*?\})/);
+            if (!match) throw new Error('Não foi encontrado um objeto firebaseConfig válido.');
+            // Parse as JavaScript object literal (allows unquoted keys)
+            config = new Function('return ' + match[1])();
+          }
+          if (!config.apiKey || !config.authDomain || !config.projectId) {
+            throw new Error('Configuração incompleta: faltam apiKey, authDomain ou projectId.');
+          }
+          Drive.setConfig(config);
+          toast('Configuração salva. Clique em "Entrar com Google".', 'success');
+          render();
+        } catch (err) {
+          input.classList.add('is-invalid');
+          toast('Erro na configuração: ' + err.message, 'error');
+        }
+      };
+    }
+    const signinBtn = $('#firebase-signin');
+    if (signinBtn) {
+      signinBtn.onclick = async () => {
+        try {
+          await Drive.signIn();
+        } catch (err) {
+          toast(err.message, 'error', 7000);
+        }
+      };
+    }
+    const signoutBtn = $('#firebase-signout');
+    if (signoutBtn) {
+      signoutBtn.onclick = async () => {
+        const ok = await confirmDialog({
+          title: 'Sair da conta',
+          message: 'Seus dados continuam salvos neste navegador. Deseja sair?',
+          confirmLabel: 'Sair'
+        });
+        if (!ok) return;
+        await Drive.signOut();
+        toast('Desconectado do Firebase.', 'info');
+        render();
+      };
+    }
+    const syncBtn = $('#firebase-sync');
+    if (syncBtn) {
+      syncBtn.onclick = async () => {
+        try {
+          await Drive.syncNow();
+          toast('Dados sincronizados.', 'success');
+        } catch (err) {
+          toast(err.message, 'error', 7000);
+        }
+      };
+    }
+    const autosyncCb = $('#drive-autosync');
+    if (autosyncCb) {
+      autosyncCb.onchange = (e) => {
+        Drive.setAutoSync(e.target.checked);
+        toast(e.target.checked ? 'Sincronização automática ativada.' : 'Sincronização automática desativada.', 'info');
+      };
+    }
 
     /* backup */
     $('#data-export-json').onclick = () => {
@@ -1136,6 +1587,24 @@
         applyTheme(choice);
       };
     });
+    const glassToggle = $('#glass-enabled');
+    if (glassToggle) {
+      glassToggle.onchange = () => {
+        const enabled = glassToggle.checked;
+        Store.updateSettings({ glass: enabled });
+        applyGlassSettings();
+        const intensityRow = $('#glass-intensity-row');
+        if (intensityRow) intensityRow.style.display = enabled ? '' : 'none';
+      };
+    }
+    const glassIntensityInput = $('#glass-intensity');
+    if (glassIntensityInput) {
+      glassIntensityInput.oninput = () => {
+        const intensity = parseInt(glassIntensityInput.value, 10);
+        Store.updateSettings({ glassIntensity: intensity });
+        applyGlassSettings();
+      };
+    }
   }
 
   async function handleDeleteCategory(id) {
@@ -1162,72 +1631,16 @@
     toast(result.moved ? `Categoria excluída e ${result.moved} lançamento(s) movidos.` : 'Categoria excluída.', 'success');
   }
 
-  /* ---------- ações do Google Drive ---------- */
-  async function handleDriveConnect() {
-    const input = $('#drive-client-id');
-    const id = input ? input.value.trim() : Drive.getClientId();
-    if (!id) {
-      toast('Informe o Client ID do Google antes de conectar.', 'error');
-      if (input) { input.classList.add('is-invalid'); input.focus(); }
-      return;
-    }
-    Drive.setClientId(id);
-    try {
-      const res = await Drive.connect();
-      if (!res.remote) {
-        await Drive.uploadLocal();
-        toast('Conectado! Seus dados foram salvos no Google Drive.', 'success');
-        render();
-        return;
-      }
-      let remoteState;
-      try {
-        remoteState = Store.normalizeState(res.remote);
-      } catch (err) {
-        toast('O arquivo do Drive é inválido e não foi alterado. ' + err.message, 'error', 7000);
-        return;
-      }
-      const local = Store.get();
-      const localCount = local.transactions.length;
-      const remoteCount = remoteState.transactions.length;
-
-      if (remoteCount === 0) {
-        await Drive.uploadLocal();
-        toast('Conectado! O arquivo no Google Drive foi atualizado.', 'success');
-      } else if (localCount === 0) {
-        Drive.applyRemote(remoteState);
-        toast('Conectado! Os dados do Google Drive foram carregados.', 'success');
-      } else {
-        const choice = await driveChoiceDialog(localCount, remoteCount, remoteState.updatedAt);
-        if (choice === 'remote') {
-          await Drive.backupState(local, 'local-antes-de-sincronizar');
-          Drive.applyRemote(remoteState);
-          toast('Dados do Drive carregados. O estado local anterior foi preservado em uma cópia no Drive.', 'success', 7000);
-        } else if (choice === 'local') {
-          await Drive.backupState(remoteState, 'conflito');
-          await Drive.uploadLocal();
-          toast('Dados locais enviados. O arquivo anterior do Drive foi preservado em uma cópia.', 'success', 7000);
-        } else {
-          toast('Conectado. Nenhuma troca de dados foi feita.', 'info');
-        }
-      }
-      render();
-    } catch (err) {
-      toast(err.message, 'error', 7000);
-    }
-  }
-
+  /* ---------- ações de sincronização ---------- */
   async function handleDriveSync() {
     if (!Drive.isConnected()) {
-      toast('Conecte o Google Drive primeiro.', 'info');
+      toast('Entre com sua conta Google primeiro.', 'info');
+      setView('settings');
       return;
     }
     try {
-      const result = await Drive.syncNow({ manual: true });
-      if (result.action === 'noop') toast('Tudo já está sincronizado.', 'success');
-      else if (result.action === 'uploaded') toast('Dados enviados ao Google Drive.', 'success');
-      else if (result.action === 'downloaded') toast('Dados atualizados a partir do Google Drive.', 'success');
-      else if (result.action === 'conflict') toast('Conflito resolvido: os dados do Drive foram preservados em uma cópia e os locais foram mantidos.', 'info', 7000);
+      await Drive.syncNow();
+      toast('Dados sincronizados.', 'success');
     } catch (err) {
       toast(err.message, 'error', 7000);
     }
@@ -1235,7 +1648,7 @@
 
   function handleSyncClick() {
     if (!Drive.isConnected()) {
-      toast('Conecte o Google Drive para sincronizar.', 'info');
+      toast('Entre com sua conta Google para sincronizar.', 'info');
       setView('settings');
       return;
     }
@@ -1255,14 +1668,14 @@
       await Drive.backupState(current, label);
       return true;
     } catch (err) {
-      toast(`Não foi possível criar a cópia de segurança no Google Drive (${err.message}). A operação foi cancelada para não perder dados.`, 'error', 8000);
+      toast(`Não foi possível criar a cópia de segurança na nuvem (${err.message}). A operação foi cancelada para não perder dados.`, 'error', 8000);
       return false;
     }
   }
 
   async function handleLoadDemo() {
     const count = Store.get().transactions.length;
-    const driveNote = Drive.isConnected() ? ' Uma cópia dos dados atuais será salva no Google Drive antes.' : '';
+    const driveNote = Drive.isConnected() ? ' Uma cópia dos dados atuais será salva na nuvem antes.' : '';
     const ok = await confirmDialog({
       title: 'Carregar dados de exemplo',
       message: count
@@ -1282,7 +1695,7 @@
   async function handleClearData() {
     const ok = await confirmDialog({
       title: 'Apagar todos os dados',
-      message: 'Todos os lançamentos, orçamentos e categorias personalizadas serão removidos deste navegador. Se o Google Drive estiver conectado, uma cópia de segurança será criada antes de apagar. Para confirmar, digite APAGAR.',
+      message: 'Todos os lançamentos, orçamentos e categorias personalizadas serão removidos deste navegador. Se a nuvem estiver conectada, uma cópia de segurança será criada antes de apagar. Para confirmar, digite APAGAR.',
       confirmLabel: 'Apagar tudo',
       danger: true,
       requireText: 'APAGAR'
@@ -1291,7 +1704,7 @@
     if (!(await backupBeforeReplace('antes-de-apagar'))) return;
     Store.clearAll();
     ui.month = Store.smartMonthKey();
-    ui.txFilter = { search: '', type: 'all', category: 'all' };
+    ui.txFilter = { search: '', type: 'all', category: 'all', payment: 'all', installments: 'all' };
     toast('Dados locais apagados. Você pode começar de novo.', 'success');
     render();
   }
@@ -1305,7 +1718,7 @@
       const text = await file.text();
       const raw = JSON.parse(text);
       const normalized = Store.normalizeState(raw);
-      const driveNote = Drive.isConnected() ? ' Uma cópia dos dados atuais será salva no Google Drive antes.' : '';
+      const driveNote = Drive.isConnected() ? ' Uma cópia dos dados atuais será salva na nuvem antes.' : '';
       const ok = await confirmDialog({
         title: 'Importar backup',
         message: `O arquivo "${file.name}" tem ${normalized.transactions.length} lançamento(s) e ${normalized.categories.length} categoria(s). Isso substituirá todos os dados atuais.${driveNote}`,
@@ -1338,7 +1751,7 @@
         text.textContent = st.state === 'syncing' ? 'Sincronizando…'
           : st.state === 'connecting' ? 'Conectando…'
           : st.state === 'error' ? 'Erro no Drive'
-          : connected ? 'Drive conectado' : 'Drive desconectado';
+          : connected ? 'Conectado' : 'Não conectado';
       }
     }
     const topSync = $('#btn-sync');
@@ -1346,7 +1759,7 @@
       topSync.classList.toggle('is-spinning', st.state === 'syncing');
       topSync.title = st.state === 'error'
         ? `Erro: ${(st.error && st.error.message) || 'falha ao sincronizar'}`
-        : 'Sincronizar com o Google Drive';
+        : 'Sincronizar com a nuvem';
     }
     const statusPill = $('[data-drive-pill]');
     if (statusPill) {
@@ -1393,14 +1806,17 @@
     });
     $('#month-prev').addEventListener('click', () => {
       ui.month = Store.addMonths(ui.month, -1);
+      Store.ensureSubscriptionTransactions(ui.month);
       render();
     });
     $('#month-next').addEventListener('click', () => {
       ui.month = Store.addMonths(ui.month, 1);
+      Store.ensureSubscriptionTransactions(ui.month);
       render();
     });
     $('#month-label').addEventListener('click', () => {
       ui.month = Store.smartMonthKey();
+      Store.ensureSubscriptionTransactions(ui.month);
       render();
     });
     $('#btn-theme').addEventListener('click', () => {
@@ -1434,6 +1850,7 @@
     Drive.configure({ notify: toast });
     Drive.subscribe(updateDriveUI);
     Drive.start();
+    Store.ensureSubscriptionTransactions(ui.month);
     render();
   }
 
