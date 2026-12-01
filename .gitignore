@@ -16,6 +16,10 @@ desktop.ini
 temp/
 tmp/
 
+# Cloudflare / Wrangler
+.wrangler/
+.dev.vars*
+
 # Node (caso adicione dependências futuramente)
 node_modules/
 npm-debug.log*

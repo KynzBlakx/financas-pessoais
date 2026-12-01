@@ -1,5 +1,13 @@
+# Cloudflare Workers — site estático (HTML/CSS/JS puro, sem build)
+# O Workers Builds usa o nome do Worker conectado no painel automaticamente.
 name = "financas-pessoais"
 compatibility_date = "2024-12-01"
-pages_build_output_dir = "."
 
+[assets]
+# A raiz do repositório é o site (index.html, css/, js/)
+directory = "."
+# Qualquer rota desconhecida devolve o index.html
+not_found_handling = "single-page-application"
+
+# Necessário para os builds de preview (npx wrangler preview)
 [previews]

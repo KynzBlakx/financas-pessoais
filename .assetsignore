@@ -1,0 +1,13 @@
+# Arquivos que não devem ser publicados como assets do site
+.git/
+.wrangler/
+.github/
+src-tauri/
+desktop/
+wrangler.toml
+.assetsignore
+.gitignore
+README.md
+LICENSE
+iniciar.bat
+servidor.ps1
