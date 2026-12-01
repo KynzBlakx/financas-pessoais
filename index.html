@@ -64,29 +64,29 @@
       </div>
 
       <nav class="nav" id="nav">
-        <button class="nav-item is-active" data-view="dashboard"><svg class="ico"><use href="#i-grid"/></svg><span>Visão geral</span></button>
-        <button class="nav-item" data-view="transactions"><svg class="ico"><use href="#i-receipt"/></svg><span>Lançamentos</span></button>
-        <button class="nav-item" data-view="budget"><svg class="ico"><use href="#i-target"/></svg><span>Orçamento</span></button>
-        <button class="nav-item" data-view="subscriptions"><svg class="ico"><use href="#i-refresh"/></svg><span>Assinaturas</span></button>
-        <button class="nav-item" data-view="reports"><svg class="ico"><use href="#i-chart"/></svg><span>Relatórios</span></button>
-        <button class="nav-item" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg><span>Configurações</span></button>
+        <button class="nav-item is-active" data-view="dashboard"><svg class="ico"><use href="#i-grid"/></svg><span data-i18n="nav.dashboard">Visão geral</span></button>
+        <button class="nav-item" data-view="transactions"><svg class="ico"><use href="#i-receipt"/></svg><span data-i18n="nav.transactions">Lançamentos</span></button>
+        <button class="nav-item" data-view="budget"><svg class="ico"><use href="#i-target"/></svg><span data-i18n="nav.budget">Orçamento</span></button>
+        <button class="nav-item" data-view="subscriptions"><svg class="ico"><use href="#i-refresh"/></svg><span data-i18n="nav.subscriptions">Assinaturas</span></button>
+        <button class="nav-item" data-view="reports"><svg class="ico"><use href="#i-chart"/></svg><span data-i18n="nav.reports">Relatórios</span></button>
+        <button class="nav-item" data-view="settings"><svg class="ico"><use href="#i-settings"/></svg><span data-i18n="nav.settings">Configurações</span></button>
       </nav>
 
       <div class="sidebar-bottom">
-        <button class="btn btn-primary btn-block" id="btn-new" title="Novo lançamento"><svg class="ico"><use href="#i-plus"/></svg></button>
-        <button class="drive-pill" id="drive-pill" title="Abrir configurações da conta">
+        <button class="btn btn-primary btn-block" id="btn-new" data-i18n-title="action.new_launch"><svg class="ico"><use href="#i-plus"/></svg></button>
+        <button class="drive-pill" id="drive-pill" data-i18n-title="msg.account_settings">
           <span class="dot"></span>
-          <span id="drive-pill-text">Não conectado</span>
+          <span id="drive-pill-text" data-i18n="status.disconnected">Não conectado</span>
         </button>
-        <p class="sidebar-note">Seus dados ficam neste navegador<br>e na nuvem (Firebase).</p>
+        <p class="sidebar-note" data-i18n="msg.sidebar_note">Seus dados ficam neste navegador<br>e na nuvem (Firebase).</p>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
         <div class="topbar-title">
-          <h1 id="view-title">Visão geral</h1>
-          <p id="view-subtitle">Resumo do mês</p>
+          <h1 id="view-title" data-i18n="nav.dashboard">Visão geral</h1>
+          <p id="view-subtitle" data-i18n="dash.monthly_sub">Resumo do mês</p>
         </div>
         <div class="topbar-actions">
           <div class="month-picker" id="month-picker">
@@ -94,8 +94,16 @@
             <button class="month-label" id="month-label" title="Voltar ao mês atual">nov 2026</button>
             <button class="icon-btn" id="month-next" aria-label="Próximo mês"><svg class="ico"><use href="#i-chevron-right"/></svg></button>
           </div>
+          <div class="lang-picker" id="lang-picker">
+            <button class="lang-btn" id="lang-btn" aria-label="Idioma" title="Idioma"><span id="lang-current">PT</span><svg class="ico"><use href="#i-chevron-down"/></svg></button>
+            <div class="lang-dropdown" id="lang-dropdown" style="display: none;">
+              <button class="lang-opt" data-lang="pt-BR">BR</button>
+              <button class="lang-opt" data-lang="en-US">EN</button>
+              <button class="lang-opt" data-lang="es-ES">ES</button>
+            </div>
+          </div>
           <button class="icon-btn" id="btn-theme" title="Alternar tema"><svg class="ico"><use href="#i-moon"/></svg></button>
-          <button class="icon-btn" id="btn-sync" title="Sincronizar com a nuvem"><svg class="ico"><use href="#i-refresh"/></svg></button>
+          <button class="icon-btn" id="btn-sync" data-i18n-title="action.sync"><svg class="ico"><use href="#i-refresh"/></svg></button>
         </div>
       </header>
 
@@ -125,6 +133,7 @@
   <input type="file" id="file-import" accept="application/json,.json" hidden>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="js/i18n.js?v=2"></script>
   <script src="js/store.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/firebase.js"></script>

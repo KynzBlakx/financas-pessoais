@@ -468,11 +468,12 @@
     const now = currentMonthKey();
     const startMonth = sub.startDate.slice(0, 7);
     const endMonth = sub.endDate ? sub.endDate.slice(0, 7) : null;
-    // Determine which months to generate
+    // Generate for all months from startDate until endDate (or indefinitely if no endDate)
+    // If onlyFuture is true, don't generate for months before the current month
     const months = [];
     let m = startMonth;
-    // Limit to 3 months ahead, counting from the later of current month and start month
-    const limit = addMonths(startMonth > now ? startMonth : now, 2);
+    // Limit to 5 years ahead to avoid infinite loops (60 months)
+    const limit = endMonth ? endMonth : addMonths(now, 60);
     while (m <= limit) {
       if (m >= startMonth && (!endMonth || m <= endMonth)) {
         if (!onlyFuture || m >= now) {
@@ -519,7 +520,8 @@
   function ensureSubscriptionTransactions(monthKey) {
     if (!monthKey) monthKey = currentMonthKey();
     const now = currentMonthKey();
-    // No retroactivity: only generate for current and future months
+    // Generate for all future months (no arbitrary limit).
+    // Only skip past months (no retroactivity).
     if (monthKey < now) return 0;
     let added = 0;
     for (const sub of state.subscriptions) {
@@ -758,10 +760,11 @@
     return Array.from(set).sort().reverse();
   }
 
-  function getTotalBalance() {
+  function getTotalBalance(includeSubscriptions) {
     let income = 0;
     let expense = 0;
     for (const t of state.transactions) {
+      if (t.subscriptionId && includeSubscriptions !== true) continue;
       if (t.type === 'receita') income += t.amount;
       else expense += t.amount;
     }

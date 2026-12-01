@@ -7,13 +7,14 @@
   const Store = window.FinancasStore;
   const Charts = window.FinancasCharts;
   const Drive = window.FinancasDrive;
+  const I18n = window.FinancasI18n;
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
   const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-  const PAYMENT_LABELS = { dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', pix: 'PIX', transferencia: 'Transferência', outro: 'Outro' };
-  const PAYMENT_SHORT = { dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito', pix: 'PIX', transferencia: 'Transf.', outro: '' };
+  const brl = new Intl.NumberFormat(I18n.getLanguage(), { style: 'currency', currency: 'BRL' });
+  const PAYMENT_LABELS = { dinheiro: I18n.t('payment.dinheiro'), debito: I18n.t('payment.debito'), credito: I18n.t('payment.credito'), pix: I18n.t('payment.pix'), transferencia: I18n.t('payment.transferencia'), outro: I18n.t('payment.outro') };
+  const PAYMENT_SHORT = { dinheiro: I18n.t('payment.dinheiro'), debito: I18n.t('payment.debito'), credito: I18n.t('payment.credito'), pix: I18n.t('payment.pix'), transferencia: I18n.t('payment.transferencia'), outro: '' };
 
   const ui = {
     view: 'dashboard',
@@ -33,25 +34,27 @@
   function icon(name, cls) {
     return `<svg class="ico ${cls || ''}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
   }
-  function money(n) { return brl.format(Number(n) || 0); }
+  function money(n) { return I18n.formatMoney(n); }
   function compact(n) {
     const v = Number(n) || 0;
-    if (Math.abs(v) >= 1000) return (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k';
-    return v.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
+    if (Math.abs(v) >= 1000) return (v / 1000).toLocaleString(I18n.getLanguage(), { maximumFractionDigits: 1 }) + 'k';
+    return v.toLocaleString(I18n.getLanguage(), { maximumFractionDigits: 0 });
   }
   function pct(n, digits) {
     const v = Number(n) || 0;
-    return v.toLocaleString('pt-BR', { maximumFractionDigits: digits == null ? 0 : digits }) + '%';
+    return v.toLocaleString(I18n.getLanguage(), { maximumFractionDigits: digits == null ? 0 : digits }) + '%';
   }
   function monthName(key, short) {
     const parts = String(key).split('-').map(Number);
-    const name = MONTHS[(parts[1] || 1) - 1] || '';
-    if (short) return `${name.slice(0, 3)} ${parts[0]}`;
+    const months = I18n.getMonths(short);
+    const name = months[(parts[1] || 1) - 1] || '';
+    if (short) return `${name} ${parts[0]}`;
     return `${name.charAt(0).toUpperCase()}${name.slice(1)} de ${parts[0]}`;
   }
   function monthTick(key) {
     const parts = String(key).split('-').map(Number);
-    return `${(MONTHS[(parts[1] || 1) - 1] || '').slice(0, 3)}/${String(parts[0]).slice(2)}`;
+    const months = I18n.getMonths(true);
+    return `${months[(parts[1] || 1) - 1]}/${String(parts[0]).slice(2)}`;
   }
   function monthInputValue(ym) {
     if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return '';
@@ -73,25 +76,24 @@
   }
   function dateBR(iso) {
     if (!iso || typeof iso !== 'string') return '';
-    const p = iso.slice(0, 10).split('-');
-    return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    return I18n.formatDate(iso, false);
   }
   function dateShort(iso) {
-    const p = String(iso || '').slice(0, 10).split('-');
-    return p.length === 3 ? `${p[2]}/${p[1]}` : iso;
+    if (!iso || typeof iso !== 'string') return '';
+    return I18n.formatDate(iso, true);
   }
   function relativeTime(iso) {
-    if (!iso) return 'nunca';
+    if (!iso) return I18n.t('msg.never') || 'nunca';
     const diff = Date.now() - new Date(iso).getTime();
-    if (diff < 0 || isNaN(diff)) return 'agora';
-    if (diff < 60000) return 'agora mesmo';
+    if (diff < 0 || isNaN(diff)) return I18n.t('msg.now') || 'agora';
+    if (diff < 60000) return I18n.t('msg.just_now') || 'agora mesmo';
     const min = Math.floor(diff / 60000);
-    if (min < 60) return `há ${min} min`;
+    if (min < 60) return I18n.t('msg.min_ago', [min]) || 'há ' + min + ' min';
     const hours = Math.floor(min / 60);
-    if (hours < 24) return `há ${hours} h`;
+    if (hours < 24) return I18n.t('msg.hours_ago', [hours]) || 'há ' + hours + ' h';
     const days = Math.floor(hours / 24);
-    if (days === 1) return 'ontem';
-    if (days < 30) return `há ${days} dias`;
+    if (days === 1) return I18n.t('msg.yesterday') || 'ontem';
+    if (days < 30) return I18n.t('msg.days_ago', [days]) || 'há ' + days + ' dias';
     return dateBR(iso.slice(0, 10));
   }
   function parseMoney(value) {
@@ -230,28 +232,28 @@
   /* ---------- chrome / navegação ---------- */
   function updateChrome() {
     const titles = {
-      dashboard: 'Visão geral',
-      transactions: 'Lançamentos',
-      budget: 'Orçamento',
-      subscriptions: 'Assinaturas',
-      reports: 'Relatórios',
-      settings: 'Configurações'
+      dashboard: I18n.t('nav.dashboard'),
+      transactions: I18n.t('nav.transactions'),
+      budget: I18n.t('nav.budget'),
+      subscriptions: I18n.t('nav.subscriptions'),
+      reports: I18n.t('nav.reports'),
+      settings: I18n.t('nav.settings')
     };
     const subs = {
-      dashboard: `Resumo de ${monthName(ui.month)}`,
-      transactions: `Todos os lançamentos de ${monthName(ui.month)}`,
-      budget: `Planejamento de ${monthName(ui.month)}`,
-      subscriptions: 'Contas recorrentes e assinaturas',
-      reports: `Análise de ${monthName(ui.month)}`,
-      settings: 'Preferências, backup e sincronização'
+      dashboard: I18n.t('dash.monthly_sub', [monthName(ui.month, true)]),
+      transactions: I18n.t('msg.transactions_sub', [monthName(ui.month, true)]),
+      budget: I18n.t('budget.title') + ' ' + monthName(ui.month, true),
+      subscriptions: I18n.t('sub.title'),
+      reports: I18n.t('report.monthly') + ' ' + monthName(ui.month, true),
+      settings: I18n.t('settings.title')
     };
-    $('#view-title').textContent = titles[ui.view] || 'Finanças';
+    $('#view-title').textContent = titles[ui.view] || I18n.t('nav.dashboard');
     $('#view-subtitle').textContent = subs[ui.view] || '';
     $('#month-label').textContent = monthName(ui.month, true);
     $('#month-picker').style.display = ui.view === 'settings' ? 'none' : '';
     $$('.nav-item').forEach((b) => b.classList.toggle('is-active', b.dataset.view === ui.view));
     $$('.view').forEach((v) => { v.hidden = v.id !== `view-${ui.view}`; });
-    document.title = `${titles[ui.view] || 'Finanças'} · Finanças Pessoais`;
+    document.title = `${titles[ui.view] || I18n.t('nav.dashboard')} · ${I18n.t('app.name') || 'Finanças Pessoais'}`;
   }
   function setView(view) {
     ui.view = view;
@@ -1438,6 +1440,16 @@ service cloud.firestore {
         <div class="settings-divider"></div>
         <div class="settings-row">
           <div class="settings-row-info">
+            <strong>Idioma</strong>
+            <span>Idioma da interface</span>
+          </div>
+          <select class="select" id="lang-select">
+            ${I18n.SUPPORTED.map(l => `<option value="${l}" ${l === I18n.getLanguage() ? 'selected' : ''}>${l === 'pt-BR' ? 'Português (BR)' : l === 'en-US' ? 'English (US)' : 'Español'}</option>`).join('')}
+          </select>
+        </div>
+        <div class="settings-divider"></div>
+        <div class="settings-row">
+          <div class="settings-row-info">
             <strong>Modo Glass</strong>
             <span>Efeito de vidro translúcido nas superfícies</span>
           </div>
@@ -1464,7 +1476,7 @@ service cloud.firestore {
       </section>
 
       <section class="card settings-card">
-        <div class="card-head"><div><h2>Sobre</h2><p class="card-sub">Finanças Pessoais · versão 1.7</p></div></div>
+        <div class="card-head"><div><h2>Sobre</h2><p class="card-sub">Finanças Pessoais · versão 1.8</p></div></div>
         <dl class="kv">
           <dt>Lançamentos</dt><dd>${state.transactions.length}</dd>
           <dt>Assinaturas</dt><dd>${state.subscriptions.length}</dd>
@@ -1603,6 +1615,12 @@ service cloud.firestore {
         const intensity = parseInt(glassIntensityInput.value, 10);
         Store.updateSettings({ glassIntensity: intensity });
         applyGlassSettings();
+      };
+    }
+    const langSelect = $('#lang-select');
+    if (langSelect) {
+      langSelect.onchange = () => {
+        I18n.setLanguage(langSelect.value);
       };
     }
   }
@@ -1748,28 +1766,33 @@ service cloud.firestore {
       else if (connected) pill.classList.add('is-connected');
       const text = $('#drive-pill-text');
       if (text) {
-        text.textContent = st.state === 'syncing' ? 'Sincronizando…'
-          : st.state === 'connecting' ? 'Conectando…'
-          : st.state === 'error' ? 'Erro no Drive'
-          : connected ? 'Conectado' : 'Não conectado';
+        text.textContent = st.state === 'syncing' ? I18n.t('drive.syncing') || 'Sincronizando…'
+          : st.state === 'connecting' ? I18n.t('drive.connecting') || 'Conectando…'
+          : st.state === 'error' ? I18n.t('drive.error') || 'Erro no Drive'
+          : connected ? I18n.t('drive.connected') || 'Conectado'
+          : I18n.t('drive.disconnected') || 'Não conectado';
       }
     }
     const topSync = $('#btn-sync');
     if (topSync) {
       topSync.classList.toggle('is-spinning', st.state === 'syncing');
       topSync.title = st.state === 'error'
-        ? `Erro: ${(st.error && st.error.message) || 'falha ao sincronizar'}`
-        : 'Sincronizar com a nuvem';
+        ? `Erro: ${(st.error && st.error.message) || I18n.t('drive.sync_failed') || 'falha ao sincronizar'}`
+        : I18n.t('action.sync');
     }
     const statusPill = $('[data-drive-pill]');
     if (statusPill) {
       const cls = st.state === 'connected' ? 'ok' : st.state === 'syncing' ? 'sync' : st.state === 'error' ? 'err' : '';
-      const label = st.state === 'connected' ? 'Conectado' : st.state === 'syncing' ? 'Sincronizando' : st.state === 'error' ? 'Erro' : st.state === 'connecting' ? 'Conectando' : 'Desconectado';
+      const label = st.state === 'connected' ? I18n.t('drive.connected') || 'Conectado'
+        : st.state === 'syncing' ? I18n.t('drive.syncing') || 'Sincronizando'
+        : st.state === 'error' ? I18n.t('drive.error') || 'Erro'
+        : st.state === 'connecting' ? I18n.t('drive.connecting') || 'Conectando'
+        : I18n.t('drive.disconnected') || 'Desconectado';
       statusPill.className = `status-pill ${cls}`;
       statusPill.innerHTML = `<span class="dot"></span>${label}`;
     }
     const statusText = $('[data-drive-status-text]');
-    if (statusText) statusText.textContent = st.state === 'error' ? ((st.error && st.error.message) || 'Erro') : st.message;
+    if (statusText) statusText.textContent = st.state === 'error' ? ((st.error && st.error.message) || I18n.t('drive.error') || 'Erro') : st.message;
     const last = $('[data-drive-last-sync]');
     if (last) last.textContent = st.lastSyncAt ? relativeTime(st.lastSyncAt) : 'nunca';
     const connectBtn = $('#drive-connect');
@@ -1825,6 +1848,33 @@ service cloud.firestore {
     });
     $('#btn-sync').addEventListener('click', handleSyncClick);
     $('#drive-pill').addEventListener('click', () => setView('settings'));
+
+    // Language picker in topbar
+    const langBtn = $('#lang-btn');
+    const langDropdown = $('#lang-dropdown');
+    if (langBtn && langDropdown) {
+      const isOpen = () => langDropdown.style.display === 'flex';
+      const open = () => { langDropdown.style.display = 'flex'; };
+      const close = () => { langDropdown.style.display = 'none'; };
+      const toggle = () => { if (isOpen()) close(); else open(); };
+
+      langBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggle();
+      });
+      document.addEventListener('click', (e) => {
+        if (!langBtn.contains(e.target) && !langDropdown.contains(e.target)) {
+          close();
+        }
+      });
+      $$('.lang-opt').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          I18n.setLanguage(btn.dataset.lang);
+          close();
+        });
+      });
+    }
+
     $('#modal-close').addEventListener('click', closeModal);
     $('#modal-backdrop').addEventListener('click', (e) => {
       if (e.target === e.currentTarget) closeModal();
@@ -1846,6 +1896,60 @@ service cloud.firestore {
       render();
       if (meta.source === 'local') Drive.scheduleSync();
     });
+
+    // Language change handler
+    window.addEventListener('langchange', () => {
+      applyTheme(Store.get().settings.theme);
+      updateStaticTexts();
+      updateLangButton();
+      render();
+    });
+
+    // Update language button in topbar
+    function updateLangButton() {
+      const langCurrent = $('#lang-current');
+      if (langCurrent) {
+        const lang = I18n.getLanguage();
+        langCurrent.textContent = lang === 'pt-BR' ? 'BR' : lang === 'en-US' ? 'EN' : 'ES';
+      }
+    }
+
+    // Initial static texts update
+    updateStaticTexts();
+    updateLangButton();
+
+    // Update static texts with data-i18n attributes
+    function updateStaticTexts() {
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        const translation = I18n.t(key);
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+          el.placeholder = translation;
+        } else {
+          el.innerHTML = translation;
+        }
+      });
+      document.querySelectorAll('[data-i18n-title]').forEach(el => {
+        el.title = I18n.t(el.dataset.i18nTitle);
+      });
+      // Update view title and subtitle based on current view
+      const viewTitle = $('#view-title');
+      const viewSubtitle = $('#view-subtitle');
+      if (viewTitle) {
+        viewTitle.textContent = I18n.t('nav.' + ui.view) || I18n.t('nav.dashboard');
+      }
+      if (viewSubtitle) {
+        const subs = {
+          dashboard: 'dash.monthly_sub',
+          transactions: 'msg.transactions_sub',
+          budget: 'budget.title',
+          subscriptions: 'sub.title',
+          reports: 'report.monthly',
+          settings: 'settings.title'
+        };
+        viewSubtitle.textContent = I18n.t(subs[ui.view] || '');
+      }
+    }
 
     Drive.configure({ notify: toast });
     Drive.subscribe(updateDriveUI);
