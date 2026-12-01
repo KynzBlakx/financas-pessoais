@@ -30,7 +30,7 @@ jobs:
 
       - name: Verificar arquivos essenciais
         run: |
-          for f in index.html css/styles.css js/store.js js/charts.js js/drive.js js/app.js README.md; do
+          for f in index.html css/styles.css js/store.js js/charts.js js/firebase.js js/i18n.js js/app.js README.md; do
             if [ ! -f "$f" ]; then
               echo "ARQUIVO AUSENTE: $f"
               exit 1
